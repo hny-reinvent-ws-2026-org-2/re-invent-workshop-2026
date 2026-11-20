@@ -60,7 +60,9 @@ API_ENV = """
             - name: HONEYCOMB_DOGFOOD_CONFIGURATION_KEY
               valueFrom: {secretKeyRef: {name: honeycomb, key: HONEYCOMB_DOGFOOD_CONFIGURATION_KEY, optional: true}}
             - name: HONEYCOMB_API_URL
-              valueFrom: {secretKeyRef: {name: honeycomb, key: HONEYCOMB_API_URL, optional: true}}"""
+              valueFrom: {secretKeyRef: {name: honeycomb, key: HONEYCOMB_API_URL, optional: true}}
+            - name: HONEYCOMB_DOGFOOD_API_URL
+              valueFrom: {secretKeyRef: {name: honeycomb, key: HONEYCOMB_DOGFOOD_API_URL, optional: true}}"""
 
 
 def render():

@@ -3,7 +3,9 @@
 # memory, network and filesystem use from the kubelet on its node, and the collector reads restarts, readiness, phases, replicas, requests
 # and limits from the Kubernetes API. The services send no metrics of their own: their traces already have every request.
 # The Secret `honeycomb` (scripts/set-honeycomb-keys.sh) picks the collector's configuration: `honeycomb` with an ingest key, `no-key` without one,
-# `honeycomb-dogfood` with an ingest key and a Honeycomb US Dogfood key (the same telemetry to both).
+# `honeycomb-dogfood` with an ingest key and a Honeycomb US Dogfood key (the same telemetry to both). The Secret also holds the two endpoints,
+# HONEYCOMB_API_URL and HONEYCOMB_DOGFOOD_API_URL; without them the collector uses https://api.honeycomb.io and https://api-dogfood.honeycomb.io.
+# Nothing is exported anywhere else (no S3 or other storage): only to these Honeycomb endpoints, or to the debug log with no key.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -49,12 +51,12 @@ data:
         timeout: 2s
     exporters:
       otlp_http/honeycomb:
-        endpoint: ${env:HONEYCOMB_API_URL}
+        endpoint: ${env:HONEYCOMB_API_URL:-https://api.honeycomb.io}
         headers:
           x-honeycomb-team: ${env:HONEYCOMB_INGEST_KEY}
       # Honeycomb puts metrics in the dataset this header names (traces and logs go to a dataset per service.name)
       otlp_http/honeycomb-metrics:
-        endpoint: ${env:HONEYCOMB_API_URL}
+        endpoint: ${env:HONEYCOMB_API_URL:-https://api.honeycomb.io}
         headers:
           x-honeycomb-team: ${env:HONEYCOMB_INGEST_KEY}
           x-honeycomb-dataset: fakeco-metrics
@@ -116,22 +118,22 @@ data:
         timeout: 2s
     exporters:
       otlp_http/honeycomb:
-        endpoint: ${env:HONEYCOMB_API_URL}
+        endpoint: ${env:HONEYCOMB_API_URL:-https://api.honeycomb.io}
         headers:
           x-honeycomb-team: ${env:HONEYCOMB_INGEST_KEY}
       # Honeycomb puts metrics in the dataset this header names (traces and logs go to a dataset per service.name)
       otlp_http/honeycomb-metrics:
-        endpoint: ${env:HONEYCOMB_API_URL}
+        endpoint: ${env:HONEYCOMB_API_URL:-https://api.honeycomb.io}
         headers:
           x-honeycomb-team: ${env:HONEYCOMB_INGEST_KEY}
           x-honeycomb-dataset: fakeco-metrics
       # each exporter has its own queue: when Dogfood is slow or down, the first destination still gets everything
       otlp_http/dogfood:
-        endpoint: https://api-dogfood.honeycomb.io
+        endpoint: ${env:HONEYCOMB_DOGFOOD_API_URL:-https://api-dogfood.honeycomb.io}
         headers:
           x-honeycomb-team: ${env:HONEYCOMB_DOGFOOD_INGEST_KEY}
       otlp_http/dogfood-metrics:
-        endpoint: https://api-dogfood.honeycomb.io
+        endpoint: ${env:HONEYCOMB_DOGFOOD_API_URL:-https://api-dogfood.honeycomb.io}
         headers:
           x-honeycomb-team: ${env:HONEYCOMB_DOGFOOD_INGEST_KEY}
           x-honeycomb-dataset: fakeco-metrics

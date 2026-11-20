@@ -10,6 +10,10 @@
 # FAKECO_DOGFOOD_INGEST_KEY is optional: an ingest key of Honeycomb US Dogfood. With it, the collector sends a copy of everything there too.
 # FAKECO_DOGFOOD_CONFIGURATION_KEY is optional and needs FAKECO_DOGFOOD_INGEST_KEY of the same environment: concierge-api then puts each story
 # marker in Dogfood too. Without a Dogfood key, nothing goes to Dogfood.
+# FAKECO_HONEYCOMB_API_URL is optional: the Honeycomb API the first keys belong to, such as https://api.honeycomb.io. Without it the script
+# asks the US (https://api.honeycomb.io) and then the EU (https://api.eu1.honeycomb.io) region and uses the one that knows the keys.
+# FAKECO_DOGFOOD_API_URL is optional: the API of the Dogfood keys (default https://api-dogfood.honeycomb.io).
+# The collector sends to the endpoint the keys were checked against; both endpoints go into the Secret too.
 # The script asks Honeycomb which environment each key belongs to and refuses `trading-system-app`. It never prints a key.
 set -euo pipefail
 KUBECTL=${KUBECTL:-kubectl}
@@ -24,15 +28,17 @@ INGEST=${FAKECO_HONEYCOMB_INGEST_KEY:-}
 CONFIG=${FAKECO_HONEYCOMB_CONFIGURATION_KEY:-}
 DOGFOOD=${FAKECO_DOGFOOD_INGEST_KEY:-}
 DOGFOOD_CONFIG=${FAKECO_DOGFOOD_CONFIGURATION_KEY:-}
-DOGFOOD_URL=https://api-dogfood.honeycomb.io
+PROD_URLS=${FAKECO_HONEYCOMB_API_URL:-https://api.honeycomb.io https://api.eu1.honeycomb.io}
+DOGFOOD_URL=${FAKECO_DOGFOOD_API_URL:-https://api-dogfood.honeycomb.io}
+PROD_URLS=$(printf '%s' "$PROD_URLS" | sed 's#/*$##; s#/* # #g'); DOGFOOD_URL=${DOGFOOD_URL%/}
 API_URL=""
 
-# Sets ENV_NAME (the environment slug of a key) and KEY_URL (the Honeycomb region that knows it). The key goes to curl in a file, not in its arguments.
+# lookup KEY URL...: sets ENV_NAME (the environment slug of a key) and KEY_URL (the first of the URLs that knows it). The key goes to curl in a file, not in its arguments.
 lookup() {
-  local key=$1 url hdr out
+  local key=$1 url hdr out; shift
   hdr=$(mktemp); chmod 600 "$hdr"; printf 'X-Honeycomb-Team: %s\n' "$key" > "$hdr"
   ENV_NAME=""; KEY_URL=""
-  for url in ${HONEYCOMB_API_URL:-https://api.honeycomb.io https://api.eu1.honeycomb.io}; do
+  for url in "$@"; do
     out=$(curl -s -m 15 -H @"$hdr" "$url/1/auth" || true)
     ENV_NAME=$(printf '%s' "$out" | python3 -c 'import json, sys
 try:
@@ -47,7 +53,8 @@ except Exception:
 
 check() {   # check NAME KEY: sets ENV_NAME and API_URL, or exits
   local name=$1
-  lookup "$2" || { echo "Honeycomb does not accept $name (asked /1/auth in the US and the EU region). Nothing was changed." >&2; exit 1; }
+  # shellcheck disable=SC2086   # PROD_URLS is a list
+  lookup "$2" $PROD_URLS || { echo "Honeycomb does not accept $name (asked /1/auth at $PROD_URLS). Nothing was changed." >&2; exit 1; }
   if [ "$ENV_NAME" = "$FORBIDDEN" ]; then
     echo "$name belongs to the environment $FORBIDDEN, the real application. This demo must not send there. Nothing was changed." >&2; exit 1
   fi
@@ -68,13 +75,13 @@ if [ "${1:-}" != "--clear" ]; then
   fi
   MODE=honeycomb
   if [ -n "$DOGFOOD" ]; then
-    HONEYCOMB_API_URL=$DOGFOOD_URL lookup "$DOGFOOD" || { echo "Honeycomb US Dogfood does not accept FAKECO_DOGFOOD_INGEST_KEY (asked $DOGFOOD_URL/1/auth). Nothing was changed." >&2; exit 1; }
+    lookup "$DOGFOOD" "$DOGFOOD_URL" || { echo "Honeycomb US Dogfood does not accept FAKECO_DOGFOOD_INGEST_KEY (asked $DOGFOOD_URL/1/auth). Nothing was changed." >&2; exit 1; }
     [ "$ENV_NAME" != "$FORBIDDEN" ] || { echo "FAKECO_DOGFOOD_INGEST_KEY belongs to an environment named $FORBIDDEN. Nothing was changed." >&2; exit 1; }
     echo "FAKECO_DOGFOOD_INGEST_KEY: environment '$ENV_NAME' at $DOGFOOD_URL (a copy of everything)"
     MODE=honeycomb-dogfood
     if [ -n "$DOGFOOD_CONFIG" ]; then
       DOGFOOD_ENV=$ENV_NAME
-      HONEYCOMB_API_URL=$DOGFOOD_URL lookup "$DOGFOOD_CONFIG" || { echo "Honeycomb US Dogfood does not accept FAKECO_DOGFOOD_CONFIGURATION_KEY. Nothing was changed." >&2; exit 1; }
+      lookup "$DOGFOOD_CONFIG" "$DOGFOOD_URL" || { echo "Honeycomb US Dogfood does not accept FAKECO_DOGFOOD_CONFIGURATION_KEY. Nothing was changed." >&2; exit 1; }
       [ "$ENV_NAME" = "$DOGFOOD_ENV" ] || { echo "The two Dogfood keys belong to different environments ($DOGFOOD_ENV and $ENV_NAME): the markers would land where the data is not. Nothing was changed." >&2; exit 1; }
       echo "FAKECO_DOGFOOD_CONFIGURATION_KEY: environment '$ENV_NAME' at $DOGFOOD_URL (story markers)"
     fi
@@ -88,7 +95,8 @@ fi
 envfile=$(mktemp); chmod 600 "$envfile"; trap 'rm -f "$envfile"' EXIT
 {
   echo "COLLECTOR_CONFIG=$MODE"
-  echo "HONEYCOMB_API_URL=${API_URL:-https://api.honeycomb.io}"
+  echo "HONEYCOMB_API_URL=${API_URL:-${PROD_URLS%% *}}"
+  echo "HONEYCOMB_DOGFOOD_API_URL=$DOGFOOD_URL"
   echo "HONEYCOMB_INGEST_KEY=$INGEST"
   echo "HONEYCOMB_CONFIGURATION_KEY=$CONFIG"
   echo "HONEYCOMB_DOGFOOD_INGEST_KEY=$DOGFOOD"

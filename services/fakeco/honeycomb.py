@@ -2,7 +2,7 @@
 
 Both are optional and best effort. They need HONEYCOMB_CONFIGURATION_KEY (a configuration key that may create markers); without it, or when
 Honeycomb does not answer, the link is left out and no marker is made. With HONEYCOMB_DOGFOOD_CONFIGURATION_KEY each marker also goes to
-Honeycomb US Dogfood; without it nothing goes there. The link always points at the first environment. The keys are never logged.
+Honeycomb US Dogfood (HONEYCOMB_DOGFOOD_API_URL, default https://api-dogfood.honeycomb.io); without it nothing goes there. The link always points at the first environment. The keys are never logged.
 """
 import logging, os, time
 
@@ -12,14 +12,13 @@ from opentelemetry.instrumentation.utils import suppress_instrumentation
 log = logging.getLogger("fakeco.honeycomb")
 FORBIDDEN_ENVIRONMENTS = {"trading-system-app"}   # the real application's environment: nothing from this demo goes there
 RETRY_S = 300
-DOGFOOD_API = "https://api-dogfood.honeycomb.io"
 _info, _tried_at = {}, {}   # per target name
 
 
 def _targets():
     """(name, API URL, configuration key) of every destination that has a key."""
     found = [("main", os.environ.get("HONEYCOMB_API_URL", "https://api.honeycomb.io").rstrip("/"), os.environ.get("HONEYCOMB_CONFIGURATION_KEY", "").strip()),
-             ("dogfood", DOGFOOD_API, os.environ.get("HONEYCOMB_DOGFOOD_CONFIGURATION_KEY", "").strip())]
+             ("dogfood", os.environ.get("HONEYCOMB_DOGFOOD_API_URL", "https://api-dogfood.honeycomb.io").rstrip("/"), os.environ.get("HONEYCOMB_DOGFOOD_CONFIGURATION_KEY", "").strip())]
     return [t for t in found if t[2]]
 
 
