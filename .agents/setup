@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Prepares a fresh Amp orb: system packages, the Python services' venv (with pytest), the web app's and the browser
+# load generator's npm packages, the Android SDK with Gradle's caches, and the Android e2e stack's tools.
+# Idempotent: a warm orb (stale snapshot) skips what is already there.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+REPO=$PWD
+
+step() {  # step <name> <command...>: run and time one step
+  local start=$SECONDS
+  echo "==> $1"
+  shift
+  "$@"
+  echo "<== done in $((SECONDS - start))s"
+}
+
+apt_packages() {
+  # openjdk/unzip: android/scripts/install-android-sdk.sh; postgresql/nginx-light/jq: android/scripts/e2e/stack.sh
+  local want=(openjdk-21-jdk-headless unzip postgresql nginx-light jq) need=()
+  for p in "${want[@]}"; do dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || need+=("$p"); done
+  if [ ${#need[@]} -gt 0 ]; then
+    sudo apt-get update -qq
+    sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${need[@]}" >/dev/null
+  fi
+  # The packages enable their own Postgres (5432) and nginx at boot; stack.sh runs its own on those ports.
+  sudo systemctl disable --now --quiet postgresql nginx 2>/dev/null || true
+}
+
+python_env() {
+  # stack.sh setup makes services/.venv (system python3) and installs requirements.txt; tests also need pytest.
+  android/scripts/e2e/stack.sh setup
+  services/.venv/bin/python -m pip install -q --disable-pip-version-check pytest
+}
+
+npm_deps() {  # npm_deps <dir>
+  (cd "$1" && npm ci --no-audit --no-fund --loglevel=error)
+}
+
+android_sdk() {
+  android/scripts/install-android-sdk.sh
+  # Download the Gradle distribution and resolve the build's plugins and dependencies into ~/.gradle.
+  (cd android && ./gradlew --no-daemon --quiet :app:dependencies >/dev/null)
+}
+
+step "apt packages" apt_packages
+step "python venv" python_env
+step "web npm ci" npm_deps web
+step "browser-loadgen npm ci" npm_deps browser-loadgen
+step "android sdk and gradle" android_sdk
+
+mkdir -p "$HOME/.config/amp"
+marker="<!-- fakeco orb setup -->"
+if ! grep -Fqx "$marker" "$HOME/.config/amp/AGENTS.md" 2>/dev/null; then
+  cat >> "$HOME/.config/amp/AGENTS.md" <<EOF
+
+$marker
+# FakeCo repository in this orb
+
+- Python: \`services/.venv\` has requirements.txt and pytest. Tests: \`cd $REPO/services && FAKECO_LOCAL=1 .venv/bin/python -m pytest tests -q\`.
+- Web: \`web/node_modules\` is installed. \`cd $REPO/web && npm run build\` type-checks and builds.
+- browser-loadgen: npm packages are installed, Playwright's browsers are not (\`npx playwright install --with-deps --only-shell chromium\` if needed).
+- Android: JDK 21 and the SDK in ~/android-sdk; \`android/local.properties\` points to it and ~/.gradle is warm. \`cd $REPO/android && ./gradlew testDebugUnitTest\`.
+- Postgres, nginx, jq and otelcol-contrib are installed for \`android/scripts/e2e/stack.sh up\` (not started).
+EOF
+fi
+echo "setup complete"
