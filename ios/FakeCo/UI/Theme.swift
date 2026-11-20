@@ -1,4 +1,4 @@
-// The web app's palette (demo-system/web/src/styles/app.css), light and dark by system setting, as in the Android app
+// The web app's palette (web/src/styles/app.css), light and dark by system setting, as in the Android app
 // (ui/Theme.kt).
 import SwiftUI
 import UIKit

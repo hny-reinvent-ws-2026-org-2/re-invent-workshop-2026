@@ -1,4 +1,4 @@
-// The customer dashboard, drawn from demo-system/web/src/pages/customer/Dashboard.tsx. Stateless:
+// The customer dashboard, drawn from web/src/pages/customer/Dashboard.tsx. Stateless:
 // CustomerHomeFragment loads the data and passes it in, so screenshot tests render it directly.
 package com.fakeco.securities.ui.customer
 

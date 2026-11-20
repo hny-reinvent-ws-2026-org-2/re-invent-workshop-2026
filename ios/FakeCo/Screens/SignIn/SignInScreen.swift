@@ -1,5 +1,5 @@
 // Persona sign-in: pick a person, get a token, go to their home screen; also the server settings (Android: ui/signin/,
-// which matches demo-system/web/src/pages/SignIn.tsx).
+// which matches web/src/pages/SignIn.tsx).
 import SwiftUI
 
 /// The screen with its state. RootView shows the person's home once `AppModel.signIn` has set the session.

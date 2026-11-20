@@ -1,4 +1,4 @@
-// Typed client for the public API (demo-system/SPEC.md section 3). Paths and fields are the
+// Typed client for the public API (SPEC.md section 3). Paths and fields are the
 // ones in the spec. Every call goes through OkHttp, which the OpenTelemetry OkHttp
 // instrumentation wraps (ByteBuddy, at build time): each call is a CLIENT span named after its
 // method, and the request carries W3C traceparent, so the backend trace continues the app's.

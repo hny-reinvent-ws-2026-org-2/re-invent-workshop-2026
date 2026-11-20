@@ -1,4 +1,4 @@
-// Types of the public API, section 3 of demo-system/SPEC.md, as in the Android app (api/Models.kt).
+// Types of the public API, section 3 of SPEC.md, as in the Android app (api/Models.kt).
 // JSON keys are snake_case; ApiJSON converts them to these camelCase names. Unknown fields are ignored and
 // fields the server may leave out get the same defaults as on Android.
 import Foundation
