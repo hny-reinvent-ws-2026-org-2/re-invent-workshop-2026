@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the demo to the k3s cluster on an Amp Box:  demo-system/scripts/deploy-to-box.sh [namespace/box]   (default kenrimple/k8s-box)
+# Deploy the demo to the k3s cluster on an Amp Box:  demo-system/scripts/deploy-to-box.sh [namespace/box]   (default honeycomb/aws-reinvent-2026-workshop-box)
 # Run scripts/build-images.sh first. Pass --no-images to apply only the manifests (nothing in services/, web/ or browser-loadgen/ changed).
 #
 # What it does on the Box: imports the three images into k3s, applies k8s/ (namespace fakeco), makes an empty Secret `honeycomb` when there
@@ -7,7 +7,7 @@
 # `amp boxes exec` stops a command after 60 s, so the slow steps run in the background on the Box and this script waits for them.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-BOX=kenrimple/k8s-box; IMAGES=1
+BOX=honeycomb/aws-reinvent-2026-workshop-box; IMAGES=1
 for a in "$@"; do case $a in --no-images) IMAGES=0;; *) BOX=$a;; esac; done
 DIR=fakeco-deploy                       # under /home/user/workspace on the Box
 K="sudo k3s kubectl"

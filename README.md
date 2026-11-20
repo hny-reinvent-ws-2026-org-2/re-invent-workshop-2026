@@ -36,7 +36,7 @@ There are two targets:
 
 | Target   | Where                                                                                     | Deploy                                                                                            | Namespace             |
 | -------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------- |
-| **dev**  | The Amp Box `kenrimple/k8s-box` (k3s)                                                     | `scripts/deploy-to-box.sh` (below)                                                                | `fakeco`              |
+| **dev**  | The Amp Box `honeycomb/aws-reinvent-2026-workshop-box` (k3s)                              | `scripts/deploy-to-box.sh` (below)                                                                | `fakeco`              |
 | **prod** | The devrel EKS cluster, `https://devrel-banking-demo.devrel.hny.wtf`, public like the Box | `pulumi up --stack honeycomb-devrel/devrel-banking-demo/prod` in `infra/` (see `infra/README.md`) | `devrel-banking-demo` |
 
 Both run the same manifests (`k8s/`); prod adds the overlay `k8s-prod/`. Each sends to its own Honeycomb environment.
@@ -45,14 +45,14 @@ Both run the same manifests (`k8s/`); prod adds the overlay `k8s-prod/`. Each se
 
 ```sh
 DOCKER="sudo docker" demo-system/scripts/build-images.sh     # builds the three images into demo-system/.build/
-demo-system/scripts/deploy-to-box.sh [namespace/box]         # default kenrimple/k8s-box; --no-images applies only the manifests
+demo-system/scripts/deploy-to-box.sh [namespace/box]         # default honeycomb/aws-reinvent-2026-workshop-box; --no-images applies only the manifests
 ```
 
 `deploy-to-box.sh` copies the images to the Box, imports them into k3s, applies `k8s/` and waits for the pods. On a 2-vCPU Box the 22
 Python services take about 4 minutes to start. For another cluster: push the three images to a registry, change the image names in
 `scripts/render_services.py`, `k8s/jobs.yaml` and `k8s/web.yaml`, and run `kubectl apply -k demo-system/k8s`.
 
-The web Service is a NodePort on 30080. On `kenrimple/k8s-box` the Box deployment `otel-demo` forwards its public URL to that port.
+The web Service is a NodePort on 30080. On `honeycomb/aws-reinvent-2026-workshop-box` the Box deployment `reinvent-workshop` forwards its public URL, `https://reinvent-workshop--honeycomb.onamp.dev`, to that port.
 
 ## Honeycomb keys
 
