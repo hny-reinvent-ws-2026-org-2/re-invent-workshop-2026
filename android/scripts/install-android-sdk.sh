@@ -2,7 +2,7 @@
 # Installs what ./gradlew assembleDebug needs on a Linux machine without Android Studio
 # (for example an Amp orb): a JDK 21, the Android command-line tools, platform 37,
 # build-tools 37 and platform-tools. Writes local.properties with sdk.dir.
-# Usage: demo-system/android/scripts/install-android-sdk.sh   (ANDROID_HOME defaults to ~/android-sdk)
+# Usage: android/scripts/install-android-sdk.sh   (ANDROID_HOME defaults to ~/android-sdk)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ANDROID_HOME=${ANDROID_HOME:-$HOME/android-sdk}

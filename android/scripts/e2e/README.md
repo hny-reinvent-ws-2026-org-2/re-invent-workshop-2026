@@ -25,19 +25,19 @@ From an Amp thread on an orb: start the Mac with `mac_sidecar start` and `forwar
 
 ```sh
 # orb, once
-demo-system/android/scripts/e2e/stack.sh setup
-demo-system/android/scripts/install-android-sdk.sh
-demo-system/android/scripts/e2e/stack.sh up
+android/scripts/e2e/stack.sh setup
+android/scripts/install-android-sdk.sh
+android/scripts/e2e/stack.sh up
 # Mac (mac_shell), once
-demo-system/android/scripts/e2e/mac-emulator.sh setup
-demo-system/android/scripts/e2e/mac-emulator.sh boot      # about 20-30 min without hardware acceleration
+android/scripts/e2e/mac-emulator.sh setup
+android/scripts/e2e/mac-emulator.sh boot      # about 20-30 min without hardware acceleration
 
 # each check
-(cd demo-system/android && ./gradlew assembleDebug)        # orb
-demo-system/android/scripts/e2e/stack.sh clear             # orb: empty collector output
-demo-system/android/scripts/e2e/mac-emulator.sh install    # Mac: fetches the orb's APK through :30080
-demo-system/android/scripts/e2e/mac-emulator.sh signin     # Mac: start, tap "Sign in as CUS-0001", home, back
-demo-system/android/scripts/e2e/check.sh                   # orb
+(cd android && ./gradlew assembleDebug)        # orb
+android/scripts/e2e/stack.sh clear             # orb: empty collector output
+android/scripts/e2e/mac-emulator.sh install    # Mac: fetches the orb's APK through :30080
+android/scripts/e2e/mac-emulator.sh signin     # Mac: start, tap "Sign in as CUS-0001", home, back
+android/scripts/e2e/check.sh                   # orb
 ```
 
 The Mac satellite is a VM without nested virtualization (`sysctl kern.hv_support` is 0), so the emulator's Hypervisor

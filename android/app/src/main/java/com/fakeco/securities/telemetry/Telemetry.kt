@@ -1,6 +1,6 @@
 // OpenTelemetry for the Android app: the opentelemetry-android agent, OTLP/HTTP to the demo
-// collector, and the same persona attributes as the web app (demo-system/SPEC.md section 4).
-// README.md in demo-system/android lists what is sent; keep it and this file in step, and use
+// collector, and the same persona attributes as the web app (SPEC.md section 4).
+// android/README.md lists what is sent; keep it and this file in step, and use
 // the same names on iOS.
 //
 // Everything here fails quietly: without a collector the app works the same.

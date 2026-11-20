@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Checks what the collector of demo-system/android/scripts/e2e/stack.sh wrote after `mac-simulator.sh scenario`
-# against the iOS app's telemetry (demo-system/ios/README.md, FakeCo/Telemetry/Telemetry.swift). Prints the evidence
+# Checks what the collector of android/scripts/e2e/stack.sh wrote after `mac-simulator.sh scenario`
+# against the iOS app's telemetry (ios/README.md, FakeCo/Telemetry/Telemetry.swift). Prints the evidence
 # and one PASS/FAIL line per check; the exit status is the number of failed checks.
 #
 #   check.sh            read $E2E_DIR/out (default ~/fakeco-e2e/out)

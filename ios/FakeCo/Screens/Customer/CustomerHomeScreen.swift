@@ -1,5 +1,5 @@
 // The customer dashboard, as the Android ui/customer/ (CustomerHomeFragment.kt and CustomerHome.kt), which follows
-// demo-system/web/src/pages/customer/Dashboard.tsx: balances, the Concierge, allocation, recent conversations and
+// web/src/pages/customer/Dashboard.tsx: balances, the Concierge, allocation, recent conversations and
 // notifications.
 import SwiftUI
 

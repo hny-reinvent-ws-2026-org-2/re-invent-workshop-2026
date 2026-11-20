@@ -41,13 +41,13 @@ TODO: set up a prod system so we can deploy repeatedly in dev then move to prod.
 ### dev: the Box
 
 ```sh
-DOCKER="sudo docker" /scripts/build-images.sh     # builds the three images into demo-system/.build/
-demo-system/scripts/deploy-to-box.sh [namespace/box]         # default honeycomb/aws-reinvent-2026-workshop-box; --no-images applies only the manifests
+DOCKER="sudo docker" scripts/build-images.sh     # builds the three images into .build/
+scripts/deploy-to-box.sh [namespace/box]         # default honeycomb/aws-reinvent-2026-workshop-box; --no-images applies only the manifests
 ```
 
 `deploy-to-box.sh` copies the images to the Box, imports them into k3s, applies `k8s/` and waits for the pods. On a 2-vCPU Box the 22
 Python services take about 4 minutes to start. For another cluster: push the three images to a registry, change the image names in
-`scripts/render_services.py`, `k8s/jobs.yaml` and `k8s/web.yaml`, and run `kubectl apply -k demo-system/k8s`.
+`scripts/render_services.py`, `k8s/jobs.yaml` and `k8s/web.yaml`, and run `kubectl apply -k k8s`.
 
 The web Service is a NodePort on 30080. On `honeycomb/aws-reinvent-2026-workshop-box` the Box deployment `reinvent-workshop` forwards its public URL, `https://reinvent-workshop--honeycomb.onamp.dev`, to that port.
 

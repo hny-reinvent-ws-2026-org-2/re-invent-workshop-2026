@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the demo to the k3s cluster on an Amp Box:  demo-system/scripts/deploy-to-box.sh [namespace/box]   (default honeycomb/aws-reinvent-2026-workshop-box)
+# Deploy the demo to the k3s cluster on an Amp Box:  scripts/deploy-to-box.sh [namespace/box]   (default honeycomb/aws-reinvent-2026-workshop-box)
 # Run scripts/build-images.sh first. Pass --no-images to apply only the manifests (nothing in services/, web/ or browser-loadgen/ changed).
 #
 # What it does on the Box: imports the three images into k3s, applies k8s/ (namespace fakeco), makes an empty Secret `honeycomb` when there

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks what the collector of stack.sh wrote after `mac-emulator.sh scenario` against the telemetry contract in
-# demo-system/android/README.md. Prints the evidence and one PASS/FAIL line per check; the exit status is the
+# android/README.md. Prints the evidence and one PASS/FAIL line per check; the exit status is the
 # number of failed checks.
 #
 #   check.sh            read $E2E_DIR/out (default ~/fakeco-e2e/out)

@@ -1,5 +1,5 @@
 // The persona picker, drawn from state passed in (SignInFragment holds the state), so tests render it.
-// Matches demo-system/web/src/pages/SignIn.tsx.
+// Matches web/src/pages/SignIn.tsx.
 package com.fakeco.securities.ui.signin
 
 import androidx.compose.foundation.BorderStroke

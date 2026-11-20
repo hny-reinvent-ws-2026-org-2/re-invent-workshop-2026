@@ -1,4 +1,4 @@
-// Types of the public API, section 3 of demo-system/SPEC.md. Field names are the JSON names.
+// Types of the public API, section 3 of SPEC.md. Field names are the JSON names.
 // Unknown JSON fields are ignored (see Json in ApiClient.kt), so the server can add fields.
 package com.fakeco.securities.api
 

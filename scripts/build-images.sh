@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the three images (fakeco-services:dev, fakeco-web:dev, fakeco-browser-loadgen:dev) and save them to demo-system/.build/fakeco-images.tar.gz,
+# Build the three images (fakeco-services:dev, fakeco-web:dev, fakeco-browser-loadgen:dev) and save them to .build/fakeco-images.tar.gz,
 # for a cluster without a registry (scripts/deploy-to-box.sh imports that file into k3s).
 # DOCKER="sudo docker" when your user may not use the Docker socket.
 set -euo pipefail
