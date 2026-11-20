@@ -210,6 +210,18 @@ kubectl -n fakeco scale deploy/loadgen deploy/browser-loadgen --replicas=1
 
 The reset drops and refills every table in about a second. The services keep running; requests in that second fail, and everyone must sign in again.
 
+## Go back to the workshop starting point
+
+The tag `reinvent-2026-baseline` marks the code as it was at the start of the workshop. To put your copy back to that state:
+
+```sh
+git fetch --tags origin
+git switch -c my-baseline reinvent-2026-baseline   # a new branch at the tag
+```
+
+To throw away your changes on the current branch instead, run `git reset --hard reinvent-2026-baseline`. This deletes uncommitted work.
+Build and deploy again afterwards.
+
 ## Change something
 
 - A new service: add it to `SERVICES` in `services/fakeco/config.py`, then run `python3 demo-system/scripts/render_services.py`.
