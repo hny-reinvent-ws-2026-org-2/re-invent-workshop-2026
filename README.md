@@ -17,8 +17,6 @@ reaches a real trading system, bank or model provider: the money, the venue, the
 | `web/`                     | The React app and its nginx image (`README.md` there lists routes and decisions).                                                                                                                       |
 | `android/`                 | The native Android app (sign-in, customer home, Concierge chat, staff overviews) with the OpenTelemetry Android agent; it uses the web pod's `/api` and `/otlp`. `README.md` there lists the telemetry. |
 | `k8s/`                     | Manifests (namespace `fakeco` on the Box). `services.generated.yaml` is written by `scripts/render_services.py`.                                                                                        |
-| `k8s-prod/`                | The prod overlay of `k8s/`: what the shared EKS cluster needs (namespace `devrel-banking-demo`, no storage).                                                                                            |
-| `infra/`                   | The prod deploy (Pulumi project `devrel-banking-demo`). Its `README.md` is the runbook.                                                                                                                 |
 | `scripts/`                 | Build, deploy, keys and local run.                                                                                                                                                                      |
 
 ## People
@@ -32,19 +30,18 @@ There are no passwords. The sign-in page lists everyone; each browser tab keeps 
 
 ## Run it on Kubernetes
 
-There are two targets:
+Currently there is one target - the box
 
-| Target   | Where                                                                                     | Deploy                                                                                            | Namespace             |
-| -------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------- |
-| **dev**  | The Amp Box `honeycomb/aws-reinvent-2026-workshop-box` (k3s)                              | `scripts/deploy-to-box.sh` (below)                                                                | `fakeco`              |
-| **prod** | The devrel EKS cluster, `https://devrel-banking-demo.devrel.hny.wtf`, public like the Box | `pulumi up --stack honeycomb-devrel/devrel-banking-demo/prod` in `infra/` (see `infra/README.md`) | `devrel-banking-demo` |
+| Target  | Where                                                        | Deploy                             | Namespace |
+| ------- | ------------------------------------------------------------ | ---------------------------------- | --------- |
+| **dev** | The Amp Box `honeycomb/aws-reinvent-2026-workshop-box` (k3s) | `scripts/deploy-to-box.sh` (below) | `fakeco`  |
 
-Both run the same manifests (`k8s/`); prod adds the overlay `k8s-prod/`. Each sends to its own Honeycomb environment.
+TODO: set up a prod system so we can deploy repeatedly in dev then move to prod.
 
 ### dev: the Box
 
 ```sh
-DOCKER="sudo docker" demo-system/scripts/build-images.sh     # builds the three images into demo-system/.build/
+DOCKER="sudo docker" /scripts/build-images.sh     # builds the three images into demo-system/.build/
 demo-system/scripts/deploy-to-box.sh [namespace/box]         # default honeycomb/aws-reinvent-2026-workshop-box; --no-images applies only the manifests
 ```
 
@@ -64,9 +61,9 @@ Until a key is set, the collector counts what it gets and drops it.
 The keys live in the Secret `honeycomb` in namespace `fakeco`. Do not write that Secret by hand; run this where `kubectl` reaches the cluster:
 
 ```sh
-FAKECO_HONEYCOMB_INGEST_KEY=...  FAKECO_HONEYCOMB_CONFIGURATION_KEY=...  demo-system/scripts/set-honeycomb-keys.sh
-demo-system/scripts/set-honeycomb-keys.sh --from-file keys.env    # the same names as NAME=value lines; the file is deleted after
-demo-system/scripts/set-honeycomb-keys.sh --clear                 # stop sending
+FAKECO_HONEYCOMB_INGEST_KEY=...  FAKECO_HONEYCOMB_CONFIGURATION_KEY=...  scripts/set-honeycomb-keys.sh
+scripts/set-honeycomb-keys.sh --from-file keys.env    # the same names as NAME=value lines; the file is deleted after
+scripts/set-honeycomb-keys.sh --clear                 # stop sending
 ```
 
 - The ingest key is required. It sends traces, logs and metrics. The metrics are the CPU, memory, restarts and readiness of the pods and
@@ -168,7 +165,7 @@ Put the same value in `k8s/config.yaml`, or the next `deploy-to-box.sh` (or `pul
 ## Run it on one machine
 
 ```sh
-cd demo-system/services
+cd services
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 docker run -d --name fakeco-pg -e POSTGRES_USER=fakeco -e POSTGRES_PASSWORD=fakeco -e POSTGRES_DB=fakeco -p 5432:5432 postgres:16-alpine
 FAKECO_LOCAL=1 .venv/bin/python -m fakeco.seed
@@ -181,7 +178,7 @@ With `FAKECO_LOCAL=1` nothing is exported unless `FAKECO_EXPORT=1` is also set.
 ## Checks
 
 ```sh
-cd demo-system/services
+cd services
 FAKECO_LOCAL=1 .venv/bin/python -m pytest tests -q            # load generator, rebalance plan, manifests; no network
 FAKECO_LOCAL=1 .venv/bin/python scripts/backoffice_check.py   # 16 end-to-end cases; needs the local services running
 cd ../web && npm run build
@@ -224,7 +221,7 @@ Build and deploy again afterwards.
 
 ## Change something
 
-- A new service: add it to `SERVICES` in `services/fakeco/config.py`, then run `python3 demo-system/scripts/render_services.py`.
+- A new service: add it to `SERVICES` in `services/fakeco/config.py`, then run `python3 scripts/render_services.py`.
 - A new chat answer or tool: `services/fakeco/agents/policies.py`, `tools.py` and `cards.py`; the card types are in `SPEC.md` section 3.3.
 - A new story: `services/fakeco/stories.py`.
 - After a change, build and deploy again. The deploy restarts every pod.
