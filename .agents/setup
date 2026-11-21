@@ -15,8 +15,8 @@ step() {  # step <name> <command...>: run and time one step
 }
 
 apt_packages() {
-  # openjdk/unzip: android/scripts/install-android-sdk.sh; postgresql/nginx-light/jq: android/scripts/e2e/stack.sh
-  local want=(openjdk-21-jdk-headless unzip postgresql nginx-light jq) need=()
+  # docker-buildx-plugin: BuildKit for `docker build` (the daemon itself is started by .agents/resume); openjdk/unzip: android/scripts/install-android-sdk.sh; postgresql/nginx-light/jq: android/scripts/e2e/stack.sh
+  local want=(openjdk-21-jdk-headless unzip postgresql nginx-light jq docker-buildx-plugin) need=()
   for p in "${want[@]}"; do dpkg-query -W -f='${Status}' "$p" 2>/dev/null | grep -q 'install ok installed' || need+=("$p"); done
   if [ ${#need[@]} -gt 0 ]; then
     sudo apt-get update -qq
