@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Starts the Docker daemon (installed in the base image, but not running) so `docker build` works in the orb.
+# Idempotent: does nothing when the daemon already answers.
+set -euo pipefail
+
+if ! docker info >/dev/null 2>&1; then
+  sudo sh -c 'nohup dockerd >/tmp/dockerd.log 2>&1 &'
+  for _ in $(seq 1 20); do
+    [ -S /var/run/docker.sock ] && sudo docker info >/dev/null 2>&1 && break
+    sleep 0.5
+  done
+fi
+# Let the unprivileged orb user talk to the daemon without sudo.
+sudo chmod 666 /var/run/docker.sock
+docker info >/dev/null
