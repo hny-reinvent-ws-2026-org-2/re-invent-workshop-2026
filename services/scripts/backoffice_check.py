@@ -4,9 +4,9 @@ waits, and asserts on the database.
 Needs Postgres seeded (python -m fakeco.seed --reset) and these services running with FAKECO_LOCAL=1:
 ticket-status-service, order-router, ledger-service, compliance-service, venue-gateway, fraud-service, ach-gateway, sweep-service,
 wallet-balance-service, settlement-service, notification-service, market-data-service, and something that runs the transfers.outbound worker
-(transfers-service). demo-system/scripts/run-local.sh starts all of them.
+(transfers-service). scripts/run-local.sh starts all of them.
 
-Run from demo-system/services:  FAKECO_LOCAL=1 .venv/bin/python scripts/backoffice_check.py [case-name ...]
+Run from services/:  FAKECO_LOCAL=1 .venv/bin/python scripts/backoffice_check.py [case-name ...]
 It changes accounts ACC-0011 to ACC-0040 and turns faults on and off; run it on a throwaway database. Exit code 1 when a case fails."""
 import asyncio, math, os, re, sys, time
 

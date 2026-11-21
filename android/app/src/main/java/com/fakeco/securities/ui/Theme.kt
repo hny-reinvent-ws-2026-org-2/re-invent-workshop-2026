@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import com.fakeco.securities.api.Role
 
-// The web app's palette (demo-system/web/src/styles/app.css), light and dark by system setting.
+// The web app's palette (web/src/styles/app.css), light and dark by system setting.
 
 private val Light = lightColorScheme(
     primary = Color(0xFF0B5FFF),

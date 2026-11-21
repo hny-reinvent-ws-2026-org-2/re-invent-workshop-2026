@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Put the Honeycomb keys into the cluster: the Secret `honeycomb` in namespace `fakeco`. Run it on the machine that has kubectl for the cluster.
 #
-#   FAKECO_HONEYCOMB_INGEST_KEY=...  FAKECO_HONEYCOMB_CONFIGURATION_KEY=...  demo-system/scripts/set-honeycomb-keys.sh
-#   demo-system/scripts/set-honeycomb-keys.sh --from-file /path/to/keys.env     (the same names, NAME=value lines; the file is deleted after)
-#   demo-system/scripts/set-honeycomb-keys.sh --clear                           (no keys: the collector only counts what it gets)
+#   FAKECO_HONEYCOMB_INGEST_KEY=...  FAKECO_HONEYCOMB_CONFIGURATION_KEY=...  scripts/set-honeycomb-keys.sh
+#   scripts/set-honeycomb-keys.sh --from-file /path/to/keys.env     (the same names, NAME=value lines; the file is deleted after)
+#   scripts/set-honeycomb-keys.sh --clear                           (no keys: the collector only counts what it gets)
 #
 # The ingest key sends all telemetry (the collector uses it). The configuration key is optional: concierge-api uses it for the
 # "View trace" links and the story markers; it needs the "Manage Markers" permission.

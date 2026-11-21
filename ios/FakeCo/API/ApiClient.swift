@@ -1,4 +1,4 @@
-// Typed client for the public API (demo-system/SPEC.md section 3), as in the Android app (api/ApiClient.kt). Every
+// Typed client for the public API (SPEC.md section 3), as in the Android app (api/ApiClient.kt). Every
 // call is a URLSession data task, which the OpenTelemetry URLSession instrumentation wraps (Telemetry.swift): each call
 // is a CLIENT span named after its method, and the request carries W3C traceparent, so the backend trace continues
 // the app's.

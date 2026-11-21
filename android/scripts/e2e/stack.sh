@@ -100,7 +100,7 @@ run-collector)
   exec "$OTELCOL" --config "$HERE/collector.yaml"
   ;;
 run-backend)
-  # demo-system/scripts/run-local.sh, but exporting: it unsets FAKECO_EXPORT, which turns the exporters off.
+  # scripts/run-local.sh, but exporting: it unsets FAKECO_EXPORT, which turns the exporters off.
   cd "$SERVICES_DIR"
   export FAKECO_LOCAL=1 FAKECO_EXPORT=1 OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
   export DATABASE_URL=postgresql://fakeco:fakeco@127.0.0.1:5432/fakeco

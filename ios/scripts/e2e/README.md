@@ -11,7 +11,7 @@ Simulator --localhost:30080--> Mac localhost:30080 ==forwarded==> nginx :30080 (
                                                                              -> ~/fakeco-e2e/out/{traces,logs,metrics}.json
 ```
 
-The backend half is the Android harness's, used as is: `demo-system/android/scripts/e2e/stack.sh` (Postgres, the
+The backend half is the Android harness's, used as is: `android/scripts/e2e/stack.sh` (Postgres, the
 demo services, a local otelcol-contrib writing JSON files, nginx on 30080). Nothing goes to Honeycomb and no
 Honeycomb key is needed.
 
@@ -31,13 +31,13 @@ From an Amp thread on an orb: start the Mac with `mac_sidecar start` and `forwar
 
 ```sh
 # orb, once
-demo-system/android/scripts/e2e/stack.sh setup
-demo-system/android/scripts/e2e/stack.sh up
+android/scripts/e2e/stack.sh setup
+android/scripts/e2e/stack.sh up
 
 # each check
-demo-system/android/scripts/e2e/stack.sh clear        # orb: empty collector output
-demo-system/ios/scripts/e2e/mac-simulator.sh scenario # Mac: builds (first time about 5 min), runs about 1-2 min
-demo-system/ios/scripts/e2e/check.sh                  # orb
+android/scripts/e2e/stack.sh clear        # orb: empty collector output
+ios/scripts/e2e/mac-simulator.sh scenario # Mac: builds (first time about 5 min), runs about 1-2 min
+ios/scripts/e2e/check.sh                  # orb
 ```
 
 `FAKECO_SIM` picks another simulator (default "iPhone 17", the newest iOS runtime that has it). Arguments after

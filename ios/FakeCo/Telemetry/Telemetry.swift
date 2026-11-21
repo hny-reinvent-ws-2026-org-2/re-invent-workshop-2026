@@ -1,6 +1,6 @@
 // OpenTelemetry for the iOS app: opentelemetry-swift 2.6.0 (core API and SDK from opentelemetry-swift-core), OTLP/HTTP
-// to the demo collector, and the same names as the Android app (demo-system/android/README.md, Telemetry). README.md in
-// demo-system/ios lists what is sent; keep it and this file in step.
+// to the demo collector, and the same names as the Android app (android/README.md, Telemetry).
+// ios/README.md lists what is sent; keep it and this file in step.
 //
 // Everything here fails quietly: without a collector the app works the same.
 import Foundation

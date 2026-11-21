@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Write k8s/services.generated.yaml: one Deployment and one Service for each entry of services/fakeco/config.py SERVICES.
 
-Run it after you add, remove or rename a service:  python3 demo-system/scripts/render_services.py
+Run it after you add, remove or rename a service:  python3 scripts/render_services.py
 `--check` exits 1 when the file is out of date (the tests use it)."""
 import pathlib, sys
 
@@ -77,7 +77,7 @@ def main(argv=None):
     text = render()
     if "--check" in argv:
         if not OUT.exists() or OUT.read_text() != text:
-            sys.exit(f"{OUT} is out of date: run python3 demo-system/scripts/render_services.py")
+            sys.exit(f"{OUT} is out of date: run python3 scripts/render_services.py")
         return
     OUT.write_text(text)
     print(f"wrote {OUT} ({text.count('kind: Deployment')} services)")

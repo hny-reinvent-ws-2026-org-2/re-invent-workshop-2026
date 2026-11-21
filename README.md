@@ -17,42 +17,39 @@ reaches a real trading system, bank or model provider: the money, the venue, the
 | `web/`                     | The React app and its nginx image (`README.md` there lists routes and decisions).                                                                                                                       |
 | `android/`                 | The native Android app (sign-in, customer home, Concierge chat, staff overviews) with the OpenTelemetry Android agent; it uses the web pod's `/api` and `/otlp`. `README.md` there lists the telemetry. |
 | `k8s/`                     | Manifests (namespace `fakeco` on the Box). `services.generated.yaml` is written by `scripts/render_services.py`.                                                                                        |
-| `k8s-prod/`                | The prod overlay of `k8s/`: what the shared EKS cluster needs (namespace `devrel-banking-demo`, no storage).                                                                                            |
-| `infra/`                   | The prod deploy (Pulumi project `devrel-banking-demo`). Its `README.md` is the runbook.                                                                                                                 |
 | `scripts/`                 | Build, deploy, keys and local run.                                                                                                                                                                      |
 
 ## People
 
 There are no passwords. The sign-in page lists everyone; each browser tab keeps its own person, so open one tab per role.
 
-- Account holders `CUS-0001` to `CUS-0060`. `CUS-0058` to `CUS-0060` are "whales": asking the Concierge to value every holding overflows the model's context window.
+- Account holders `CUS-0001` to `CUS-0060`. `CUS-0058` to `CUS-0060` are "whales": asking the Concierge to value every holding overflows the model's context window. The fault flag `bulk_asset_positions` is the fix (see "Model cost").
 - Support `SUP-ava`, `SUP-ben`: customers, conversations with tool calls, replies into a customer's chat, tickets.
 - Operations `OPS-kai`, `OPS-mia`: service health, queues and dead letters, stories, fault flags, the load generator, nightly runs.
 - Compliance `CMP-lee`: held transfers (over $10,000, or flagged by fraud-service) and the restricted list.
 
 ## Run it on Kubernetes
 
-There are two targets:
+Currently there is one target - the box
 
-| Target   | Where                                                                                     | Deploy                                                                                            | Namespace             |
-| -------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | --------------------- |
-| **dev**  | The Amp Box `kenrimple/k8s-box` (k3s)                                                     | `scripts/deploy-to-box.sh` (below)                                                                | `fakeco`              |
-| **prod** | The devrel EKS cluster, `https://devrel-banking-demo.devrel.hny.wtf`, public like the Box | `pulumi up --stack honeycomb-devrel/devrel-banking-demo/prod` in `infra/` (see `infra/README.md`) | `devrel-banking-demo` |
+| Target  | Where                                                        | Deploy                             | Namespace |
+| ------- | ------------------------------------------------------------ | ---------------------------------- | --------- |
+| **dev** | The Amp Box `honeycomb/aws-reinvent-2026-workshop-box` (k3s) | `scripts/deploy-to-box.sh` (below) | `fakeco`  |
 
-Both run the same manifests (`k8s/`); prod adds the overlay `k8s-prod/`. Each sends to its own Honeycomb environment.
+TODO: set up a prod system so we can deploy repeatedly in dev then move to prod.
 
 ### dev: the Box
 
 ```sh
-DOCKER="sudo docker" demo-system/scripts/build-images.sh     # builds the three images into demo-system/.build/
-demo-system/scripts/deploy-to-box.sh [namespace/box]         # default kenrimple/k8s-box; --no-images applies only the manifests
+DOCKER="sudo docker" scripts/build-images.sh     # builds the three images into .build/
+scripts/deploy-to-box.sh [namespace/box]         # default honeycomb/aws-reinvent-2026-workshop-box; --no-images applies only the manifests
 ```
 
 `deploy-to-box.sh` copies the images to the Box, imports them into k3s, applies `k8s/` and waits for the pods. On a 2-vCPU Box the 22
 Python services take about 4 minutes to start. For another cluster: push the three images to a registry, change the image names in
-`scripts/render_services.py`, `k8s/jobs.yaml` and `k8s/web.yaml`, and run `kubectl apply -k demo-system/k8s`.
+`scripts/render_services.py`, `k8s/jobs.yaml` and `k8s/web.yaml`, and run `kubectl apply -k k8s`.
 
-The web Service is a NodePort on 30080. On `kenrimple/k8s-box` the Box deployment `otel-demo` forwards its public URL to that port.
+The web Service is a NodePort on 30080. On `honeycomb/aws-reinvent-2026-workshop-box` the Box deployment `reinvent-workshop` forwards its public URL, `https://reinvent-workshop--honeycomb.onamp.dev`, to that port.
 
 ## Honeycomb keys
 
@@ -64,9 +61,9 @@ Until a key is set, the collector counts what it gets and drops it.
 The keys live in the Secret `honeycomb` in namespace `fakeco`. Do not write that Secret by hand; run this where `kubectl` reaches the cluster:
 
 ```sh
-FAKECO_HONEYCOMB_INGEST_KEY=...  FAKECO_HONEYCOMB_CONFIGURATION_KEY=...  demo-system/scripts/set-honeycomb-keys.sh
-demo-system/scripts/set-honeycomb-keys.sh --from-file keys.env    # the same names as NAME=value lines; the file is deleted after
-demo-system/scripts/set-honeycomb-keys.sh --clear                 # stop sending
+FAKECO_HONEYCOMB_INGEST_KEY=...  FAKECO_HONEYCOMB_CONFIGURATION_KEY=...  scripts/set-honeycomb-keys.sh
+scripts/set-honeycomb-keys.sh --from-file keys.env    # the same names as NAME=value lines; the file is deleted after
+scripts/set-honeycomb-keys.sh --clear                 # stop sending
 ```
 
 - The ingest key is required. It sends traces, logs and metrics. The metrics are the CPU, memory, restarts and readiness of the pods and
@@ -74,6 +71,13 @@ demo-system/scripts/set-honeycomb-keys.sh --clear                 # stop sending
 - The configuration key is optional and needs the "Manage Markers" permission. `concierge-api` uses it for the "View trace" links in the chat and for a marker when a story starts.
   The marker's title names the story, which tells the audience what is broken, so `FAKECO_STORY_MARKERS` in `k8s/config.yaml` is `"off"`.
   To get markers, set it to `"on"`, apply it, and run `kubectl -n fakeco rollout restart deploy/concierge-api`.
+  With the same key, `deploy-to-box.sh` makes a `deploy` marker (`deploy <git describe>`, from the apply to all pods ready), and every change on
+  "Fault flags" makes a `config` marker titled only "configuration change", which does not name the flag. The fix flag `bulk_asset_positions`
+  (`RELEASE_FLAGS` in `services/fakeco/stories.py`) makes a `deploy` marker with a random build id when it is turned on or off (or its time limit ends),
+  in place of the `config` marker, so it looks like a release and then a rollback.
+  The stories named in `FAKECO_STORY_BUILD_MARKERS` (`k8s/config.yaml`, empty by default) make a `deploy` marker with a random build id when they
+  start, which looks like a release and does not name the story. `FAKECO_FAULT_ATTRIBUTES` (`"off"` by default) puts `app.fault.name` and
+  `app.fault.active` on the span of a fault flag change.
 - `FAKECO_DOGFOOD_INGEST_KEY` is optional: an ingest key of Honeycomb US Dogfood (`FAKECO_DOGFOOD_API_URL`, default `https://api-dogfood.honeycomb.io`). With it the collector
   sends everything to both places; without it, only to the first. Run the script again without it to stop the copy.
 - `FAKECO_DOGFOOD_CONFIGURATION_KEY` is optional and needs `FAKECO_DOGFOOD_INGEST_KEY` of the same environment: each story marker then goes to
@@ -122,6 +126,11 @@ long conversation costs more "tokens", and the whale accounts overflow the conte
 provider: about 1 s per 25k input tokens to read the prompt, about 1.3 s for each tool result it has to reason over, then 6 ms per output
 token. A normal chat turn takes 5 to 10 s; a whale's runaway valuation about 3 min (`concierge-api` gives up after 300 s, `HANG_CAP_S`).
 
+The fault flag `bulk_asset_positions` is the fix for that runaway. While it is on, PortfolioSpecialist has `get_asset_positions` in place of
+`get_asset_valuation`: one call with the asset names, an answer of only each name and its position, no daily closes. A whale's valuation then
+takes 3 model calls of under 5,000 input tokens each (about 9,000 in all, 10 s) where it took hundreds of thousands and overflowed. The flag is
+read on every request to `portfolio-specialist`, so it takes effect within 3 s of the change.
+
 `create()` is the one place to put a real provider call; nothing else knows the model is scripted. That is not built: a real model also
 needs real prompts and tool descriptions in place of `policies.py`.
 
@@ -156,7 +165,7 @@ Put the same value in `k8s/config.yaml`, or the next `deploy-to-box.sh` (or `pul
 ## Run it on one machine
 
 ```sh
-cd demo-system/services
+cd services
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 docker run -d --name fakeco-pg -e POSTGRES_USER=fakeco -e POSTGRES_PASSWORD=fakeco -e POSTGRES_DB=fakeco -p 5432:5432 postgres:16-alpine
 FAKECO_LOCAL=1 .venv/bin/python -m fakeco.seed
@@ -169,11 +178,23 @@ With `FAKECO_LOCAL=1` nothing is exported unless `FAKECO_EXPORT=1` is also set.
 ## Checks
 
 ```sh
-cd demo-system/services
+cd services
 FAKECO_LOCAL=1 .venv/bin/python -m pytest tests -q            # load generator, rebalance plan, manifests; no network
 FAKECO_LOCAL=1 .venv/bin/python scripts/backoffice_check.py   # 16 end-to-end cases; needs the local services running
 cd ../web && npm run build
 ```
+
+## Dependency updates
+
+Dependabot (`.github/dependabot.yml`) opens update PRs every week for pip, npm, Gradle, the Dockerfiles and GitHub Actions; CI checks each one.
+
+- Minor and patch updates come as one PR per ecosystem. Each major upgrade comes as its own PR, except Kotlin, AGP and the OpenTelemetry
+  Android agent, which move together in one PR.
+- Python and Node majors in the Dockerfiles are not proposed: CI uses the same versions, so change both by hand.
+- Security alerts get a PR as soon as they appear when "Dependabot security updates" is on in the repository settings.
+  Fix critical and high alerts within a few days; leave moderate and low for the weekly PRs. Dismiss an alert in GitHub, with the reason,
+  when the vulnerable code does not run here.
+- Nothing merges itself. Review and merge each PR by hand, then build and deploy again.
 
 ## Start again with fresh data
 
@@ -186,9 +207,21 @@ kubectl -n fakeco scale deploy/loadgen deploy/browser-loadgen --replicas=1
 
 The reset drops and refills every table in about a second. The services keep running; requests in that second fail, and everyone must sign in again.
 
+## Go back to the workshop starting point
+
+The tag `reinvent-2026-baseline` marks the code as it was at the start of the workshop. To put your copy back to that state:
+
+```sh
+git fetch --tags origin
+git switch -c my-baseline reinvent-2026-baseline   # a new branch at the tag
+```
+
+To throw away your changes on the current branch instead, run `git reset --hard reinvent-2026-baseline`. This deletes uncommitted work.
+Build and deploy again afterwards.
+
 ## Change something
 
-- A new service: add it to `SERVICES` in `services/fakeco/config.py`, then run `python3 demo-system/scripts/render_services.py`.
+- A new service: add it to `SERVICES` in `services/fakeco/config.py`, then run `python3 scripts/render_services.py`.
 - A new chat answer or tool: `services/fakeco/agents/policies.py`, `tools.py` and `cards.py`; the card types are in `SPEC.md` section 3.3.
 - A new story: `services/fakeco/stories.py`.
 - After a change, build and deploy again. The deploy restarts every pod.
