@@ -1,5 +1,22 @@
 # Agent guidance
 
+## Working with the owner
+
+- Plain and direct. Do not narrate mid-task; message only for a blocker or a decision the owner must make.
+- Final report: short summary plus evidence (commands run, test results, screenshots for UI changes).
+- Approval first for: merging any PR, changing Honeycomb keys or Secrets, and anything that touches the Box (restart, stop, `kubectl` writes), including deploys.
+- Deliver work as a branch and a PR against `main`. Never push to `main`.
+
+## Verifying
+
+Run the CI checks for the area you changed (`.github/workflows/ci.yml`; commands are in the orb notes: pytest in `services`, `npm run build` in `web`, `./gradlew testDebugUnitTest` in `android`). When any service code changes, also `docker build` the affected image (`.agents/resume` first). Report the results.
+
+## Code and docs
+
+- Update `SPEC.md`, `README.md` or `services/INTERNALS.md` when behavior or the API changes.
+- Do not hand-edit `k8s/services.generated.yaml`; run `scripts/render_services.py`.
+- Never commit `.build/` or secrets.
+
 ## Deploying to the Box
 
 The dev target is the Amp Box `honeycomb/aws-reinvent-2026-workshop-box` (k3s, namespace `fakeco`). Public URL: `https://reinvent-workshop--honeycomb.onamp.dev`. The README section "Run it on Kubernetes" has the details. Deploy only when the user asks; it changes a shared system.
@@ -15,10 +32,14 @@ The dev target is the Amp Box `honeycomb/aws-reinvent-2026-workshop-box` (k3s, n
 (nohup scripts/deploy-to-box.sh > /tmp/deploy.log 2>&1 &); tail -f /tmp/deploy.log
 ```
 
-It is done when the log prints `all deployments are ready`. Check `amp boxes exec honeycomb/aws-reinvent-2026-workshop-box "sudo k3s kubectl -n fakeco get pods"` for the pod state. Check Box status with `manage_amp` topic `boxes`, operation `list`; the Box must not be stopped.
+It is done when the log prints `all deployments are ready`. Then report: pods ready, the public URL responds, the Honeycomb `deploy` marker exists, and any pod restarts (flag them). Check `amp boxes exec honeycomb/aws-reinvent-2026-workshop-box "sudo k3s kubectl -n fakeco get pods"` for the pod state. Check Box status with `manage_amp` topic `boxes`, operation `list`; the Box must not be stopped.
 
 Do not write the Secret `honeycomb` by hand; `scripts/set-honeycomb-keys.sh` owns it.
 
 ## Orbs
 
-`.agents/setup` installs the toolchains and `.agents/resume` starts Docker. Before merging a Dependabot PR, build every Dockerfile it can affect (`services/`, `web/`, `browser-loadgen/`), not only run the tests.
+`.agents/setup` installs the toolchains and `.agents/resume` starts Docker.
+
+## Dependabot PRs
+
+Build every Dockerfile the PR can affect (`services/`, `web/`, `browser-loadgen/`) and run the tests. Report the results and wait for the owner's OK before merging each PR.
