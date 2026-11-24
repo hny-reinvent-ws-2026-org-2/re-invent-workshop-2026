@@ -35,7 +35,11 @@ fi
 # on a first deploy the pods already start with the new images; a restart on top would start everything twice
 DEPLOY_START=$(date +%s); DEPLOY_REV=$(git describe --always --dirty 2>/dev/null || echo unknown)
 EXISTED=0; box "$K -n fakeco get deploy concierge-api >/dev/null 2>&1" && EXISTED=1
-box "cd /home/user/workspace/$DIR && $K apply -k k8s | grep -v unchanged || true"
+applied=$(box "cd /home/user/workspace/$DIR && $K apply -k k8s | grep -v unchanged || true"); [ -z "$applied" ] || echo "$applied"
+# the collectors read their configuration when they start, and nothing else restarts them
+if grep -q "configmap/otel-collector configured" <<<"$applied"; then
+  box "$K -n fakeco rollout restart deploy/otel-collector ds/otel-node-agent >/dev/null"
+fi
 box "$K -n fakeco get secret honeycomb >/dev/null 2>&1 || KUBECTL='$K' /home/user/workspace/$DIR/scripts/set-honeycomb-keys.sh --clear"
 box "$K -n fakeco get secret web-gate >/dev/null 2>&1" || echo "NOTE: no users for the demo gate yet, so nobody can sign in to the web app. Run scripts/gate-users.sh add <name>" >&2
 if [ "$IMAGES" = 1 ] && [ "$EXISTED" = 1 ]; then

@@ -2,6 +2,7 @@
 # to Honeycomb. The metrics are Kubernetes metrics of the pods and containers in its own namespace: the `otel-node-agent` DaemonSet reads CPU,
 # memory, network and filesystem use from the kubelet on its node, and the collector reads restarts, readiness, phases, replicas, requests
 # and limits from the Kubernetes API. The services send no metrics of their own: their traces already have every request.
+# Both read once a minute: every class team of the fan-out gets a copy, so each read costs 25 times over.
 # The Secret `honeycomb` (scripts/set-honeycomb-keys.sh) picks the collector's configuration: `honeycomb` with an ingest key, `no-key` without one,
 # `honeycomb-dogfood` with an ingest key and a Honeycomb US Dogfood key (the same telemetry to both). The Secret also holds the two endpoints,
 # HONEYCOMB_API_URL and HONEYCOMB_DOGFOOD_API_URL; without them the collector uses https://api.honeycomb.io and https://api-dogfood.honeycomb.io.
@@ -19,7 +20,7 @@ data:
           http:
             endpoint: 0.0.0.0:4318
       k8s_cluster:
-        collection_interval: 30s
+        collection_interval: 60s
         namespaces:
           - ${env:K8S_NAMESPACE}
         metrics:
@@ -91,7 +92,7 @@ data:
           http:
             endpoint: 0.0.0.0:4318
       k8s_cluster:
-        collection_interval: 30s
+        collection_interval: 60s
         namespaces:
           - ${env:K8S_NAMESPACE}
         metrics:
@@ -173,7 +174,7 @@ data:
           http:
             endpoint: 0.0.0.0:4318
       k8s_cluster:
-        collection_interval: 30s
+        collection_interval: 60s
         namespaces:
           - ${env:K8S_NAMESPACE}
     processors:
@@ -202,7 +203,7 @@ data:
     # The node agent: the kubelet's numbers for the fakeco pods on this node, and the node itself, sent to the collector.
     receivers:
       kubelet_stats:
-        collection_interval: 30s
+        collection_interval: 60s
         auth_type: serviceAccount
         # k3s signs the kubelet's certificate with the cluster CA; EKS kubelets have self-signed ones (KUBELET_INSECURE_SKIP_VERIFY=true there)
         endpoint: https://${env:K8S_NODE_IP}:10250

@@ -129,7 +129,7 @@ whole procedure, from the CSV to the teardown.
   so those are a slow end-to-end check. The gauges go straight to Honeycomb, not through `otel-collector`, so the class teams do not get them.
   Each check exports once and nothing in between, so a stopped or stuck watcher sends no old values. Triggers on these gauges alert on
   "greater than" conditions, which do not depend on how a trigger treats no data.
-- At the default load each team gets about 3.9 million events a day.
+- At the default load each team gets about 2.9 million events a day, a third of them Kubernetes metrics (read once a minute).
 
 ## The demo gate
 
