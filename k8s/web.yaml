@@ -39,9 +39,8 @@ spec:
           volumeMounts:
             - {name: gate, mountPath: /etc/gate, readOnly: true}
           readinessProbe:
-            httpGet: {path: /gate/whoami, port: 8090}
+            httpGet: {path: /gate/login, port: 8090}
             periodSeconds: 10
-            successThreshold: 1
           resources:
             requests: {cpu: 5m, memory: 24Mi}
             limits: {memory: 64Mi}
