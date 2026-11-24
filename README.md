@@ -120,14 +120,16 @@ whole procedure, from the CSV to the teardown.
   and the configuration key needs Manage Markers and Create Datasets. `keys` refuses the whole file when one key fails, when the two keys of a
   row belong to different teams, or for `trading-system-app`. `on`, `off` and `keys` restart only `otel-fanout`; `concierge-api` sees the
   change within about a minute. What a team misses while it is off is not sent later.
-- `fanout-watch` turns missing data into numbers that grow. Every 5 minutes it writes one event per team to the dataset `fanout-health` of
-  the first environment: `team_id`, `name`, `team`, `enabled`, `sends_ok` and `sends_failed` since the last check (what Honeycomb accepted
-  or refused), `minutes_since_last_ok_send` (since a check last saw a successful send), and `minutes_since_last_write` (the later of the
-  team's newest service dataset and its metrics dataset, `fakeco-metrics` or `metrics`, from its own datasets list; 10000 when there is
-  none or the list cannot be read, with `check_error`). Honeycomb updates `last_written_at` only every 10 to 20 minutes, so the last one is
-  a slow end-to-end check. Triggers on that dataset can then alert on "greater than" conditions, which do not depend on how a trigger
-  treats no data.
-- At the default load each team gets about 3.9 million events a day.
+- `fanout-watch` turns missing data into numbers that grow. Every 5 minutes it checks each team and sends gauges (OTLP metrics,
+  `service.name=fanout-watch`) to `fakeco-metrics` of the first environment, one data point per team, with the attributes `team.id`,
+  `team.name`, `team.slug` and `fanout.enabled`: `fanout.team.sends_ok` and `fanout.team.sends_failed` since the last check (what Honeycomb
+  accepted or refused), `fanout.team.minutes_since_last_ok_send` (since a check last saw a successful send), and
+  `fanout.team.minutes_since_last_trace_write`, `..._metrics_write` and `..._write` (from the team's own datasets list; 10000 when there is
+  none or the list cannot be read, with the attribute `fanout.check_error`). Honeycomb updates `last_written_at` only every 10 to 60 minutes,
+  so those are a slow end-to-end check. The gauges go straight to Honeycomb, not through `otel-collector`, so the class teams do not get them.
+  Each check exports once and nothing in between, so a stopped or stuck watcher sends no old values. Triggers on these gauges alert on
+  "greater than" conditions, which do not depend on how a trigger treats no data.
+- At the default load each team gets about 2.9 million events a day, a third of them Kubernetes metrics (read once a minute).
 
 ## The demo gate
 

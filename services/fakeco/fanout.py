@@ -4,15 +4,19 @@ scripts/fanout.py keeps the teams in the Secret `honeycomb-fanout`. Its teams.js
 concierge-api, which sends each marker to the teams that are on (fakeco/honeycomb.py), and in fanout-watch. Kubernetes updates the file about
 a minute after the Secret changes, so it is read again on every use. The telemetry itself goes through the collector otel-fanout (k8s/fanout.yaml).
 
-`python -m fakeco.fanout` is fanout-watch. A trigger cannot see telemetry that does not arrive, so every 5 minutes it writes one event per team
-to the dataset fanout-health of the main environment, and a team that stops getting data shows up as a number that grows:
-- sends_ok and sends_failed: otel-fanout's exporter counters since the last check (what Honeycomb accepted or refused);
-- minutes_since_last_ok_send: since a check last saw sends_ok above 0 (or since the team was turned on, or fanout-watch started);
-- minutes_since_last_write: the later of the newest service dataset and the metrics dataset, from the team's own datasets list. Honeycomb
-  updates last_written_at only every 10 to 20 minutes, so it is the slow end-to-end check. NEVER, with check_error, when the list cannot be read.
+`python -m fakeco.fanout` is fanout-watch. A trigger cannot see telemetry that does not arrive, so every 5 minutes it checks each team and
+sends gauges (OTLP metrics, service.name fanout-watch) to the dataset fakeco-metrics of the main environment. A team that stops getting data
+shows up as a number that grows. One data point per team per check, with the attributes team.id, team.name, team.slug, fanout.enabled:
+- fanout.team.sends_ok, fanout.team.sends_failed: otel-fanout's exporter counters since the last check (what Honeycomb accepted or refused);
+- fanout.team.minutes_since_last_ok_send: since a check last saw sends_ok above 0 (or since the team was turned on, or fanout-watch started);
+- fanout.team.minutes_since_last_trace_write, ..._metrics_write, ..._write (the later of the two): from the team's own datasets list. Honeycomb
+  updates last_written_at only every 10 to 20 minutes or less often, so these are the slow end-to-end check. NEVER, with the attribute
+  fanout.check_error, when the list cannot be read.
+The minutes gauges exist only for teams that are on. The gauges go straight to Honeycomb, not through otel-collector, which would copy them
+into every class team. Each check exports once (delta temporality, no timer): a watcher that stops or hangs sends nothing, never stale values.
 Keys are never logged.
 """
-import asyncio, datetime, json, logging, os, re, time
+import asyncio, datetime, json, logging, math, os, re, time
 
 import httpx
 
@@ -116,24 +120,67 @@ async def check(state, metrics_url, client):
     return list(events)
 
 
-async def send(client, events):
-    """The events to the dataset fanout-health of the main environment, with its ingest key."""
+GAUGES = {   # event field -> (gauge, unit)
+    "sends_ok": ("fanout.team.sends_ok", "{item}"), "sends_failed": ("fanout.team.sends_failed", "{item}"),
+    "minutes_since_last_ok_send": ("fanout.team.minutes_since_last_ok_send", "min"),
+    "minutes_since_last_trace_write": ("fanout.team.minutes_since_last_trace_write", "min"),
+    "minutes_since_last_metrics_write": ("fanout.team.minutes_since_last_metrics_write", "min"),
+    "minutes_since_last_write": ("fanout.team.minutes_since_last_write", "min"),
+}
+
+
+def meter_provider(reader):
+    from opentelemetry.sdk.metrics import MeterProvider
+    from opentelemetry.sdk.resources import Resource
+    return MeterProvider(metric_readers=[reader], resource=Resource.create({"service.name": "fanout-watch", "service.namespace": "fakeco-securities"}))
+
+
+def gauges(provider):
+    meter = provider.get_meter("fakeco.fanout")
+    return {field: meter.create_gauge(name, unit=unit) for field, (name, unit) in GAUGES.items()}
+
+
+def record(instruments, events):
+    """One data point per team and field of a check."""
+    for e in events:
+        attrs = {"team.id": e["team_id"], "team.name": e["name"], "team.slug": e["team"], "fanout.enabled": e["enabled"]}
+        if e.get("check_error"):
+            attrs["fanout.check_error"] = e["check_error"]
+        for field, g in instruments.items():
+            if field in e:
+                g.set(e[field], attrs)
+
+
+def exporter():
+    """OTLP/HTTP to the main environment's fakeco-metrics with its ingest key, or None without a key. Delta gauges: each point is sent once."""
     key = os.environ.get("HONEYCOMB_INGEST_KEY", "").strip()
-    if not key or not events:
-        return
-    stamp = datetime.datetime.now(datetime.timezone.utc).isoformat()
+    if not key:
+        return None
+    from opentelemetry.exporter.otlp.proto.http.metric_exporter import OTLPMetricExporter
+    from opentelemetry.sdk.metrics import _Gauge
+    from opentelemetry.sdk.metrics.export import AggregationTemporality
     api = os.environ.get("HONEYCOMB_API_URL", DEFAULT_API).rstrip("/")
-    r = await client.post(api + "/1/batch/fanout-health", json=[{"time": stamp, "data": e} for e in events], headers={"X-Honeycomb-Team": key})
-    r.raise_for_status()
+    return OTLPMetricExporter(endpoint=api + "/v1/metrics", headers={"x-honeycomb-team": key, "x-honeycomb-dataset": METRICS_DATASET},
+                              preferred_temporality={_Gauge: AggregationTemporality.DELTA})
 
 
 async def watch(interval_s, metrics_url):
+    from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader
+    exp = exporter()
+    if exp is None:
+        log.warning("no HONEYCOMB_INGEST_KEY: the checks are only logged")
+    # no timer (math.inf): the only export is the force_flush after a check
+    provider = meter_provider(PeriodicExportingMetricReader(exp, export_interval_millis=math.inf)) if exp else None
+    instruments = gauges(provider) if provider else None
     state = {}
     async with httpx.AsyncClient(timeout=10) as client:
         while True:
             try:
                 events = await check(state, metrics_url, client)
-                await send(client, events)
+                if provider:
+                    record(instruments, events)
+                    if not await asyncio.to_thread(provider.force_flush, 30_000):
+                        log.warning("the gauges were not exported")
                 late = [e["team_id"] for e in events if e.get("minutes_since_last_ok_send", 0) > 10 or e.get("sends_failed")]
                 log.info("checked %d teams (%d on); late or failing: %s", len(events), sum(e["enabled"] for e in events), ", ".join(late) or "none")
             except Exception as e:
