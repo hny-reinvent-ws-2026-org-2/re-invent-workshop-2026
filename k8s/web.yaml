@@ -38,9 +38,11 @@ spec:
             - {name: FAKECO_GATE_SESSION_HOURS, valueFrom: {configMapKeyRef: {name: fakeco, key: FAKECO_GATE_SESSION_HOURS, optional: true}}}
           volumeMounts:
             - {name: gate, mountPath: /etc/gate, readOnly: true}
+          # the gate listens on 127.0.0.1 only, which the kubelet's HTTP probe (it goes to the pod IP) cannot reach
           readinessProbe:
-            httpGet: {path: /gate/login, port: 8090}
+            exec: {command: ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/gate/login')"]}
             periodSeconds: 10
+            timeoutSeconds: 5
           resources:
             requests: {cpu: 5m, memory: 24Mi}
             limits: {memory: 64Mi}
