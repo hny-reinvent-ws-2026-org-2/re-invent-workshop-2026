@@ -192,7 +192,7 @@ private fun LazyGridScope.personaSections(
 }
 
 @Composable
-private fun BrandMark() {
+fun BrandMark() {
     Box(
         Modifier.size(28.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(7.dp)),
         contentAlignment = Alignment.Center,

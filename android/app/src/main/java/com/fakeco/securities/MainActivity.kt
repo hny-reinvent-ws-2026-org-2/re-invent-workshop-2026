@@ -10,6 +10,8 @@ import com.fakeco.securities.api.Role
 import com.fakeco.securities.ui.Navigator
 import com.fakeco.securities.ui.chat.ChatFragment
 import com.fakeco.securities.ui.customer.CustomerHomeFragment
+import com.fakeco.securities.ui.signin.GateFragment
+import com.fakeco.securities.ui.signin.GateTelemetry
 import com.fakeco.securities.ui.signin.SignInFragment
 import com.fakeco.securities.ui.staff.StaffHomeFragment
 
@@ -26,18 +28,36 @@ class MainActivity : FragmentActivity(), Navigator {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         app.api.onUnauthorized = { runOnUiThread { signOut() } }
+        // Several calls in flight can all come back gate_required: the first shows the screen, the rest find it shown.
+        app.api.onGateRequired = { runOnUiThread { if (!gateShown) showGate(GateTelemetry.REQUIRED) } }
         if (savedInstanceState == null) {
-            val person = app.session.person.value
-            if (person == null) showSignIn() else showHome(person)
+            if (app.gate.token == null) showGate(GateTelemetry.NO_TOKEN) else gatePassed()
+        } else {
+            gateShown = supportFragmentManager.findFragmentById(R.id.content) is GateFragment
         }
     }
 
+    private var gateShown = false
+
+    override fun showGate(reason: String) {
+        gateShown = true
+        supportFragmentManager.popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE)
+        replace(GateFragment.newInstance(reason), addToBackStack = false)
+    }
+
+    override fun gatePassed() {
+        val person = app.session.person.value
+        if (person == null) showSignIn() else showHome(person)
+    }
+
     override fun showSignIn() {
+        gateShown = false
         supportFragmentManager.popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE)
         replace(SignInFragment(), addToBackStack = false)
     }
 
     override fun showHome(person: Person) {
+        gateShown = false
         supportFragmentManager.popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE)
         replace(if (person.role == Role.CUSTOMER) CustomerHomeFragment() else StaffHomeFragment(), addToBackStack = false)
     }
