@@ -18,7 +18,7 @@ visits at a time.
 
 | Variable | Default | |
 | --- | --- | --- |
-| `WEB_URL` | `http://web:8080` | The web frontend (nginx), not the API. |
+| `WEB_URL` | `http://web:8080` | The web frontend (nginx), not the API. On Kubernetes it is `http://web-internal:8081`, the port without the demo gate (port 8080 needs a gate sign-in). |
 | `BROWSER_SESSIONS` | `2` | Visits at the same time. Each one is a browser: about 0.15 CPU and 450 MB. |
 | `BROWSER_MIX` | `chromium:2,firefox:1,webkit:1` | Weights of the engines. |
 | `BROWSER_MOBILE_SHARE` | `0.4` | Share of Chromium and WebKit visits on a phone or tablet. Playwright's Firefox cannot emulate one. |

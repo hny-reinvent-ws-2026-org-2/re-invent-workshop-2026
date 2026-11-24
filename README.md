@@ -14,14 +14,14 @@ reaches a real trading system, bank or model provider: the money, the venue, the
 | `services/fakeco/model.py` | The simulated model call (tokens, latency, 429, context window). See "Model cost".                                                                                                                      |
 | `services/fakeco/loadgen/` | The load generator (`README.md` there lists its settings).                                                                                                                                              |
 | `browser-loadgen/`         | The browser load generator: headless Chromium, Firefox and WebKit that use the web app (Playwright).                                                                                                    |
-| `web/`                     | The React app and its nginx image (`README.md` there lists routes and decisions).                                                                                                                       |
+| `web/`                     | The React app and its nginx image (`README.md` there lists routes and decisions). `services/fakeco/gate.py` is the sign-in gate in front of it.                                                                                                                       |
 | `android/`                 | The native Android app (sign-in, customer home, Concierge chat, staff overviews) with the OpenTelemetry Android agent; it uses the web pod's `/api` and `/otlp`. `README.md` there lists the telemetry. |
 | `k8s/`                     | Manifests (namespace `fakeco` on the Box). `services.generated.yaml` is written by `scripts/render_services.py`.                                                                                        |
 | `scripts/`                 | Build, deploy, keys and local run.                                                                                                                                                                      |
 
 ## People
 
-There are no passwords. The sign-in page lists everyone; each browser tab keeps its own person, so open one tab per role.
+There are no passwords for the people: the sign-in page lists everyone; each browser tab keeps its own person, so open one tab per role. What keeps strangers out is the demo gate in front of the web app ("The demo gate" below).
 
 - Account holders `CUS-0001` to `CUS-0060`. `CUS-0058` to `CUS-0060` are "whales": asking the Concierge to value every holding overflows the model's context window. The fault flag `bulk_asset_positions` is the fix (see "Model cost").
 - Support `SUP-ava`, `SUP-ben`: customers, conversations with tool calls, replies into a customer's chat, tickets.
@@ -91,6 +91,51 @@ scripts/set-honeycomb-keys.sh --clear                 # stop sending
 - On the Box, kubectl is `sudo k3s kubectl`: run the script there with `KUBECTL="sudo k3s kubectl"`.
 
 At the default load this is roughly one million events a day, plus about 400,000 from settlement-service's account reconciliations, which run while the load generator is on. Stop the load generator when nobody is looking.
+
+## The demo gate
+
+The pages and `/api` of the web pod ask for a username and password before anything else. `/otlp/` (browser and mobile telemetry) and `/healthz`
+stay open, because the apps send telemetry before anyone has signed in. The gate is a small sidecar of the `web` pod (`services/fakeco/gate.py`,
+Python standard library only) that nginx asks with `auth_request`, so it works the same for a browser, the Android and iOS apps and `curl`.
+Someone without a valid sign-in gets the form at `/gate/login` for a page, and `401 {"error": {"code": "gate_required"}}` for an `/api` call.
+
+The users are lines of `username:hash` in the key `users` of the Secret `web-gate` (not in `k8s/`: an apply never overwrites it). Manage them with
+`scripts/gate-users.sh`; it runs where you are (it uses `amp boxes exec` on the Box) and a change works within about a minute, with no restart:
+
+```sh
+scripts/gate-users.sh list
+scripts/gate-users.sh add alice                         # makes up a password and prints it once
+GATE_PASSWORD='...' scripts/gate-users.sh add bob       # or use your own (not on the command line)
+scripts/gate-users.sh passwd alice                      # alice is signed out
+scripts/gate-users.sh remove alice                      # alice is signed out
+scripts/gate-users.sh off                               # let everyone in (and on to ask again); restarts the web pod
+```
+
+With no users, nobody gets in: after the first deploy run `scripts/gate-users.sh add <name>`. Settings are in `k8s/config.yaml`:
+`FAKECO_GATE_ENABLED` (`"on"` or `"off"`) and `FAKECO_GATE_SESSION_HOURS` (`"12"`); restart the web pod after a change. To go on your own
+machine, `python -m fakeco.gate users FILE add alice` edits a file and `FAKECO_GATE_USERS_FILE=FILE python -m fakeco.gate serve` uses it.
+
+How it works, for an app: `POST /gate/login` with `{"username": "...", "password": "..."}` answers `{"token", "expires_at", "username"}` (and sets
+the cookie `fakeco_gate`, which a browser sends by itself). Send the token as `X-Gate-Token: <token>` or as that cookie on every call to the web
+pod. It cannot be `Authorization`: the app's own person sign-in uses `Authorization: Bearer` on `/api`. A token holds the user and an expiry and
+is signed with a server secret and that user's password hash, so a new password or a removed user ends their sign-ins at once. Ten wrong
+passwords in a minute from one address lock that address out for a minute. Passwords are stored as PBKDF2-SHA256 hashes. Cookies get the
+`Secure` flag when the request came over https.
+
+The browser load generator uses `http://web-internal:8081`, a second nginx port with no gate that only a ClusterIP Service reaches; nothing
+outside the cluster can. The Python load generator talks to `concierge-api` directly and is not affected. Anyone who can reach `/otlp/` can
+send telemetry to the collector; the gate does not change that.
+
+### Mobile apps: recommendations
+
+The Android and iOS apps are not changed yet, so against a gated web pod every `/api` call fails with `gate_required`. What we recommend, in order:
+
+1. **Two sign-ins, in this order.** First a "Demo access" screen (username and password) that calls `POST /gate/login`; then the existing person picker. Keep them apart: the gate says who may use the demo, the person says which role it plays.
+2. **Send the token in `X-Gate-Token`**, not in a cookie jar. It works the same over the Android emulator's plain `http://10.0.2.2:30080` (a `Secure` cookie would not) and needs one interceptor (OkHttp) or one `URLSession` request adapter (`ApiClient.swift`) next to the existing `Authorization: Bearer`.
+3. **Keep the token, never the password.** Android Keystore (`EncryptedSharedPreferences`), iOS Keychain. Open the app straight to the person picker while the token works; when any call answers `401` with code `gate_required`, drop the token and show the gate screen again. A person's own `401` (code `unauthorized`) stays as it is.
+4. **Send telemetry from the gate screen too.** `/otlp/` is open, so the app can report the sign-in screen, failed sign-ins and the time to sign in, and a tester who cannot get in is still visible in Honeycomb. Do not put the username or password in any attribute.
+5. **For a workshop, make it painless:** one account per attendee made before the event (`add`, then `remove` after), or a shared account; set `FAKECO_GATE_SESSION_HOURS` to the length of the event so nobody types a password twice; and show the credentials as a QR code for a deep link such as `fakeco://gate?username=...&password=...` that fills in the gate screen (the password is only for the demo; a QR code in a slide is fine, the repository is not).
+6. **Not recommended:** HTTP Basic auth (it collides with `Authorization: Bearer`), a build-time token (it expires and cannot be revoked), and any "skip the gate" switch in a release build.
 
 ## Load generator
 

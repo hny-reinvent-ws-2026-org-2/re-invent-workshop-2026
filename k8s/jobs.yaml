@@ -73,7 +73,7 @@ spec:
           image: fakeco-browser-loadgen:dev
           imagePullPolicy: IfNotPresent
           env:
-            - {name: WEB_URL, value: "http://web:8080"}
+            - {name: WEB_URL, value: "http://web-internal:8081"}   # the web pod's port without the demo gate
             - {name: BROWSER_SESSIONS, value: "2"}
             - {name: BROWSER_MIX, value: "chromium:2,firefox:1,webkit:1"}
             - {name: BROWSER_MOBILE_SHARE, value: "0.4"}

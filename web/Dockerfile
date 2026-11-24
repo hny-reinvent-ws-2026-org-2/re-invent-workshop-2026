@@ -12,13 +12,14 @@ RUN npm run build
 FROM nginx:alpine
 # The official image renders /etc/nginx/templates/*.template at start, but it
 # writes to /etc/nginx/conf.d, /var/cache/nginx and /var/run, which the
-# non-root user must own. Substitute only our two variables.
+# non-root user must own. Substitute only our three variables.
 ENV API_UPSTREAM=http://concierge-api:8080 \
     OTLP_UPSTREAM=http://otel-collector:4318 \
-    NGINX_ENVSUBST_FILTER='^(API|OTLP)_UPSTREAM$'
+    GATE_UPSTREAM=http://127.0.0.1:8090 \
+    NGINX_ENVSUBST_FILTER='^(API|OTLP|GATE)_UPSTREAM$'
 COPY nginx/default.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /app/dist /usr/share/nginx/html
 RUN sed -i 's#^pid .*#pid /tmp/nginx.pid;#' /etc/nginx/nginx.conf \
  && chown -R nginx:nginx /etc/nginx/conf.d /var/cache/nginx /usr/share/nginx/html
 USER nginx
-EXPOSE 8080
+EXPOSE 8080 8081

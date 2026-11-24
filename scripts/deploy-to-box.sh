@@ -37,6 +37,7 @@ DEPLOY_START=$(date +%s); DEPLOY_REV=$(git describe --always --dirty 2>/dev/null
 EXISTED=0; box "$K -n fakeco get deploy concierge-api >/dev/null 2>&1" && EXISTED=1
 box "cd /home/user/workspace/$DIR && $K apply -k k8s | grep -v unchanged || true"
 box "$K -n fakeco get secret honeycomb >/dev/null 2>&1 || KUBECTL='$K' /home/user/workspace/$DIR/scripts/set-honeycomb-keys.sh --clear"
+box "$K -n fakeco get secret web-gate >/dev/null 2>&1" || echo "NOTE: no users for the demo gate yet, so nobody can sign in to the web app. Run scripts/gate-users.sh add <name>" >&2
 if [ "$IMAGES" = 1 ] && [ "$EXISTED" = 1 ]; then
   box "$K -n fakeco rollout restart deploy -l fakeco/kind >/dev/null; $K -n fakeco rollout restart deploy/web deploy/loadgen deploy/browser-loadgen >/dev/null"
 fi

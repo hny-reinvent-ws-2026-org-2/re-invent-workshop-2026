@@ -26,13 +26,13 @@ The mock keeps everything in memory and resets when it restarts. It implements e
 
 ```sh
 docker build -t fakeco-securities-web .
-docker run --rm -p 8080:8080 \
+docker run --rm -p 8080:8080 -p 8081:8081 \
   -e API_UPSTREAM=http://concierge-api:8080 \
   -e OTLP_UPSTREAM=http://otel-collector:4318 \
-  fakeco-securities-web
+  fakeco-securities-web      # open http://localhost:8081, the port without the gate
 ```
 
-nginx listens on 8080 as the non-root `nginx` user. `/api/` goes to `API_UPSTREAM` with the path kept (read timeout 330 s), `/otlp/` goes to `OTLP_UPSTREAM` with the `/otlp` prefix removed, `/healthz` answers 200, and every other path returns `index.html`. The config is `nginx/default.conf.template`.
+nginx listens on 8080 (public) and 8081 (the same without the demo gate, for the browser load generator) as the non-root `nginx` user. On 8080 the pages and `/api/` need a gate sign-in: nginx asks `GATE_UPSTREAM` (`python -m fakeco.gate serve`, a sidecar in the pod; default `http://127.0.0.1:8090`) with `auth_request`, redirects a page to `/gate/login` and answers an `/api` call with `401` and the code `gate_required`, which `src/api.ts` turns into a redirect to the form. `/otlp/` and `/healthz` are never behind the gate (README.md, "The demo gate"). Without the gate sidecar, run `docker run` as below on port 8081. `/api/` goes to `API_UPSTREAM` with the path kept (read timeout 330 s), `/otlp/` goes to `OTLP_UPSTREAM` with the `/otlp` prefix removed, `/healthz` answers 200, and every other path returns `index.html`. The config is `nginx/default.conf.template`.
 
 ## Who sees what
 
