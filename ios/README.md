@@ -32,6 +32,8 @@ then File > Packages > Resolve Package Versions (or close Xcode and delete `~/Li
 | Server | `http://localhost:30080` | `<server>/api/...`. The Simulator shares the Mac's network, so `localhost:30080` is the web NodePort on the Mac (or a port forwarded to it). On a phone, use the Mac's or cluster's LAN address. |
 | OTLP | empty, which means `<server>/otlp` | The exporters post to `<otlp>/v1/traces` and `/v1/logs` (OTLP/HTTP protobuf, gzip). The web pod's nginx forwards `/otlp/` to `otel-collector:4318`, the collector sends to Honeycomb. The app holds no Honeycomb key. |
 
+The web pod has a demo gate (a username and password in front of `/api`, not `/otlp`). This app does not sign in to it yet: see "The demo gate" and "Mobile apps: recommendations" in the top-level README.md. Until then, turn the gate off (`scripts/gate-users.sh off`) when the app must work.
+
 Set the defaults at build time with `xcodebuild ... FAKECO_SERVER_URL=http://192.168.1.20:30080 FAKECO_OTLP_URL=...` (build
 settings in `project.yml`, read through `Info.plist`), or at run time on the sign-in screen under "Server settings". API
 calls use a new server at once; telemetry reads the OTLP endpoint at launch, so a changed endpoint applies after the app

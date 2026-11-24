@@ -6,7 +6,7 @@ This file is the contract between the parts. The public HTTP API in section 3 is
 
 ## 1. Parts
 
-- `web`: nginx with the React single-page app. It proxies `/api/` to `concierge-api` and `/otlp/` to the OpenTelemetry Collector (browser telemetry).
+- `web`: nginx with the React single-page app. It proxies `/api/` to `concierge-api` and `/otlp/` to the OpenTelemetry Collector (browser telemetry). A sidecar, the demo gate, asks for a username and password before the pages and `/api/` (not `/otlp/`): see README.md, "The demo gate".
 - `concierge-api`: the only public API. Sign-in, the chat endpoint, and the customer, support, operations and compliance endpoints.
 - Agents (one Deployment each): `concierge-orchestrator` (the Concierge) and `portfolio-specialist`, `trades-specialist`, `transfers-specialist`, `rebalance-specialist`, `ticket-specialist`. The model is a deterministic scripted model by default, so no provider key is needed.
 - Tool backends: `portfolio-service`, `trades-service`, `transfers-service`, `ticket-status-service`.
@@ -22,7 +22,7 @@ Sign-in is fake: pick a person, get a token. Roles: `customer`, `support`, `oper
 
 ## 3. Public API
 
-Base path `/api`. JSON in and out. Every call except `GET /api/personas`, `POST /api/login` and `GET /api/config` needs `Authorization: Bearer <token>`. Errors are `{"error": {"code": "string", "message": "string"}}` with a 4xx or 5xx status; 401 means sign in again, 403 means the role may not do this. Times are ISO 8601 UTC strings. Money is a number in US dollars.
+Base path `/api`. Through the public web pod, every call also needs the demo gate's token (`X-Gate-Token`, or its cookie) and fails with `401` and the code `gate_required` without one; the rest of this section is the API behind the gate. JSON in and out. Every call except `GET /api/personas`, `POST /api/login` and `GET /api/config` needs `Authorization: Bearer <token>`. Errors are `{"error": {"code": "string", "message": "string"}}` with a 4xx or 5xx status; 401 means sign in again, 403 means the role may not do this. Times are ISO 8601 UTC strings. Money is a number in US dollars.
 
 ### 3.1 Session
 

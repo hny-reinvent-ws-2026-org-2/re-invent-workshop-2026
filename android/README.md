@@ -23,6 +23,8 @@ Android Studio opens this directory as a project as well.
 | Server | `http://10.0.2.2:30080` | `<server>/api/...`. `10.0.2.2` is the host machine seen from the emulator; 30080 is the web NodePort. |
 | OTLP | empty, which means `<server>/otlp` | The exporters post to `<otlp>/v1/traces`, `/v1/logs` and `/v1/metrics` (OTLP/HTTP protobuf, gzip). The web pod's nginx forwards `/otlp/` to `otel-collector:4318`, the collector sends to Honeycomb. |
 
+The web pod has a demo gate (a username and password in front of `/api`, not `/otlp`). This app does not sign in to it yet: see "The demo gate" and "Mobile apps: recommendations" in the top-level README.md. Until then, turn the gate off (`scripts/gate-users.sh off`) when the app must work.
+
 Set the defaults at build time with `./gradlew assembleDebug -PfakecoServerUrl=http://192.168.1.20:30080 -PfakecoOtlpUrl=...`
 (see `gradle.properties`), or at run time on the sign-in screen under "Server settings". API calls use a new server at once; telemetry
 reads the OTLP endpoint at process start, so a changed endpoint applies after the app restarts. Plain HTTP is allowed

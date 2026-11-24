@@ -68,7 +68,10 @@ async function call<R>(method: string, path: string, body?: unknown): Promise<R>
     } catch {
       /* not JSON (for example a proxy error page) */
     }
-    if (res.status === 401 && token) onUnauthorized();
+    if (res.status === 401 && code === "gate_required") {
+      // the demo gate's sign-in ran out (it is not the app's own sign-in): go back to its form and then here again
+      window.location.assign(`/gate/login?next=${encodeURIComponent(window.location.pathname)}`);
+    } else if (res.status === 401 && token) onUnauthorized();
     throw new ApiError(res.status, code, message);
   }
   return (await res.json()) as R;
