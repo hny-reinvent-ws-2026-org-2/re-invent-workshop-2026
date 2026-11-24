@@ -1,5 +1,5 @@
 """The class fan-out: markers reach the teams that are on and no others, otel-fanout gets exporters only for them, and fanout-watch turns a team
-that gets no data into a number that grows. No cluster, no network."""
+that gets no data into numbers that grow. No cluster, no network."""
 import asyncio, datetime, importlib.util, json, pathlib, time
 
 import httpx
@@ -71,7 +71,7 @@ def test_watch_reports_missing_data_and_failed_sends_as_numbers(tmp_path, monkey
         return httpx.Response(200, json=[])   # team 2 never got anything
 
     async def run():
-        prev = {}
+        prev = {"started": time.time() - 15 * 60}   # fanout-watch has been running for 15 minutes
         async with httpx.AsyncClient(transport=httpx.MockTransport(answer), base_url="http://x") as c:
             first = {e["team_id"]: e for e in await fanout.check(prev, "http://x/metrics", c)}
             sent["1"] = 130
@@ -84,6 +84,7 @@ def test_watch_reports_missing_data_and_failed_sends_as_numbers(tmp_path, monkey
     assert 2.9 <= first["1"]["minutes_since_last_trace_write"] <= 3.1 and 11.9 <= first["1"]["minutes_since_last_metrics_write"] <= 12.1
     assert first["1"]["minutes_since_last_write"] == first["1"]["minutes_since_last_metrics_write"]   # the worse of the two
     assert first["2"]["minutes_since_last_write"] == fanout.NEVER and first["2"]["sends_failed"] == 50
+    assert first["1"]["minutes_since_last_ok_send"] == 0 and 14.9 <= first["2"]["minutes_since_last_ok_send"] <= 15.1   # team 2 never sent
     assert first["i1"]["enabled"] is False and "minutes_since_last_write" not in first["i1"]
     assert (second["1"]["sends_ok"], second["2"]["sends_failed"]) == (30, 0)   # since the last check
     assert third["1"]["sends_ok"] == 5
