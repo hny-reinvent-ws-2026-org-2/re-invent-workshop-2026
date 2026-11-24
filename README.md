@@ -92,6 +92,40 @@ scripts/set-honeycomb-keys.sh --clear                 # stop sending
 
 At the default load this is roughly one million events a day, plus about 400,000 from settlement-service's account reconciliations, which run while the load generator is on. Stop the load generator when nobody is looking.
 
+## Send a copy to a class
+
+For a training class, every student and instructor team can get its own copy of everything the first environment gets: traces, logs,
+metrics (in `fakeco-metrics`) and markers. The first environment and Dogfood stay as they are. The skill `.agents/skills/class-fanout` has the
+whole procedure, from the CSV to the teardown.
+
+- The main collector also sends everything to `otel-fanout` (`k8s/fanout.yaml`), which has two exporters per team that is on: one for traces
+  and logs, one for metrics with the dataset header. Each has its own queue: a team that rejects its data or does not answer is retried for
+  5 minutes per batch and then dropped, and the other teams, the first environment and Dogfood go on. When `otel-fanout` is down, the main
+  collector drops only its copy.
+- `concierge-api` sends each marker to the first environment, Dogfood and every team that is on, all at once.
+- The teams and their keys live in the Secret `honeycomb-fanout`. `scripts/fanout.py` owns it (never write it by hand), and
+  `scripts/fanout.sh` runs it on the Box from any machine with the amp CLI:
+
+  ```sh
+  scripts/fanout.sh keys teams.csv     # check every team's two keys and store them; new teams start off; the copy on the Box is deleted
+  scripts/fanout.sh on 1 21            # send to these teams (all teams without IDs)
+  scripts/fanout.sh off 7              # stop sending to team 7 (all teams without IDs); its keys stay
+  scripts/fanout.sh status             # on or off, minutes since each team's datasets were last written, sends ok and failed
+  scripts/fanout.sh remove             # delete the Secret: no teams, no keys
+  ```
+
+  The CSV needs a header row with the columns `Team #` (the ID, letters and digits), `team url` (a name), `ingest key` and `config key`;
+  `--id-column`, `--name-column`, `--ingest-column` and `--config-column` take other names. The ingest key must be allowed to create datasets,
+  and the configuration key needs Manage Markers and Create Datasets. `keys` refuses the whole file when one key fails, when the two keys of a
+  row belong to different teams, or for `trading-system-app`. `on`, `off` and `keys` restart only `otel-fanout`; `concierge-api` sees the
+  change within about a minute. What a team misses while it is off is not sent later.
+- `fanout-watch` turns missing data into a number. Every 5 minutes it writes one event per team to the dataset `fanout-health` of the first
+  environment: `team_id`, `name`, `team`, `enabled`, `minutes_since_last_write` (the later of the team's newest service dataset and
+  `fakeco-metrics`, from its own datasets list; 10000 when there is none or the list cannot be read, with `check_error`), and `sends_ok` and
+  `sends_failed` since the last check. Honeycomb triggers on that dataset can then alert on "greater than" conditions, which do not depend on
+  how a trigger treats no data.
+- At the default load each team gets about 3.9 million events a day.
+
 ## The demo gate
 
 The pages and `/api` of the web pod ask for a username and password before anything else. `/otlp/` (browser and mobile telemetry) and `/healthz`

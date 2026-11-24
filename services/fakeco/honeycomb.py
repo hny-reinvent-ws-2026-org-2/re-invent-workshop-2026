@@ -2,23 +2,29 @@
 
 Both are optional and best effort. They need HONEYCOMB_CONFIGURATION_KEY (a configuration key that may create markers); without it, or when
 Honeycomb does not answer, the link is left out and no marker is made. With HONEYCOMB_DOGFOOD_CONFIGURATION_KEY each marker also goes to
-Honeycomb US Dogfood (HONEYCOMB_DOGFOOD_API_URL, default https://api-dogfood.honeycomb.io); without it nothing goes there. The link always points at the first environment. The keys are never logged.
+Honeycomb US Dogfood (HONEYCOMB_DOGFOOD_API_URL, default https://api-dogfood.honeycomb.io); without it nothing goes there. Each marker also goes to
+every team of the class fan-out that is on (fakeco/fanout.py). All of them at once: a slow or broken one does not hold up the others.
+The link always points at the first environment. The keys are never logged.
 """
-import logging, os, time
+import asyncio, logging, os, time
 
 import httpx
 from opentelemetry.instrumentation.utils import suppress_instrumentation
 
+from fakeco import fanout
+
 log = logging.getLogger("fakeco.honeycomb")
 FORBIDDEN_ENVIRONMENTS = {"trading-system-app"}   # the real application's environment: nothing from this demo goes there
 RETRY_S = 300
-_info, _tried_at = {}, {}   # per target name
+_info, _tried_at = {}, {}   # per target name and key: a team that gets a new key is checked again
 
 
 def _targets():
     """(name, API URL, configuration key) of every destination that has a key."""
     found = [("main", os.environ.get("HONEYCOMB_API_URL", "https://api.honeycomb.io").rstrip("/"), os.environ.get("HONEYCOMB_CONFIGURATION_KEY", "").strip()),
              ("dogfood", os.environ.get("HONEYCOMB_DOGFOOD_API_URL", "https://api-dogfood.honeycomb.io").rstrip("/"), os.environ.get("HONEYCOMB_DOGFOOD_CONFIGURATION_KEY", "").strip())]
+    doc = fanout.load()
+    found += [(f"team-{t['id']}", doc["api_url"].rstrip("/"), t.get("configuration_key", "").strip()) for t in doc["teams"] if t.get("enabled")]
     return [t for t in found if t[2]]
 
 
@@ -37,10 +43,10 @@ async def _request(target, method, path, json=None):
 
 async def info(target):
     """{"team": slug, "environment": slug} of the target's configuration key, or None. The environment comes from the key, never from a setting."""
-    name = target[0]
-    if _info.get(name) or time.monotonic() - _tried_at.get(name, 0) < RETRY_S and name in _tried_at:
-        return _info.get(name)
-    _tried_at[name] = time.monotonic()
+    name, cache = target[0], (target[0], target[2])
+    if _info.get(cache) or time.monotonic() - _tried_at.get(cache, 0) < RETRY_S and cache in _tried_at:
+        return _info.get(cache)
+    _tried_at[cache] = time.monotonic()
     try:
         a = await _request(target, "GET", "/1/auth")
         found = {"team": a["team"]["slug"], "environment": a["environment"]["slug"]}
@@ -50,7 +56,7 @@ async def info(target):
     if found["environment"].lower() in FORBIDDEN_ENVIRONMENTS:
         log.warning("the %s configuration key belongs to %s; this demo does not use that environment", name, found["environment"])
         return None
-    _info[name] = found
+    _info[cache] = found
     return found
 
 
@@ -62,26 +68,29 @@ async def trace_url():
 
 
 async def marker(message, kind, start, end=None):
-    """A marker on every dataset of each environment that has a configuration key. Returns True when every one of them took it."""
+    """A marker on every dataset of each environment that has a configuration key, all at once. Returns True when every one of them took it."""
     body = {"message": message[:200], "type": kind, "start_time": int(start)}
     if end:
         body["end_time"] = int(end)
-    targets, ok = _targets(), True
-    for t in targets:
+
+    async def one(t):
         if not await info(t):
-            ok = False
-            continue
+            return False
         try:
             await _request(t, "POST", "/1/markers/__all__", json=body)
+            return True
         except Exception as e:
             log.warning("Honeycomb (%s) did not take the marker (%s)", t[0], type(e).__name__)
-            ok = False
-    return ok and bool(targets)
+            return False
+
+    targets = _targets()
+    took = await asyncio.gather(*(one(t) for t in targets))
+    return bool(targets) and all(took)
 
 
 if __name__ == "__main__":
     # python -m fakeco.honeycomb <type> <message> [start epoch seconds]: a marker from now (or start) to now; scripts/deploy-to-box.sh runs it in concierge-api
-    import asyncio, sys
+    import sys
     logging.basicConfig()
     kind, message, *start = sys.argv[1:]
     now = time.time()

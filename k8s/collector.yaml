@@ -6,6 +6,7 @@
 # `honeycomb-dogfood` with an ingest key and a Honeycomb US Dogfood key (the same telemetry to both). The Secret also holds the two endpoints,
 # HONEYCOMB_API_URL and HONEYCOMB_DOGFOOD_API_URL; without them the collector uses https://api.honeycomb.io and https://api-dogfood.honeycomb.io.
 # Nothing is exported anywhere else (no S3 or other storage): only to these Honeycomb endpoints, or to the debug log with no key.
+# With a key, everything also goes to `otel-fanout` (k8s/fanout.yaml), which sends a copy to the Honeycomb teams of a class that are on, or drops it.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -60,6 +61,11 @@ data:
         headers:
           x-honeycomb-team: ${env:HONEYCOMB_INGEST_KEY}
           x-honeycomb-dataset: fakeco-metrics
+      # the class fan-out (k8s/fanout.yaml); its own queue, so a slow or missing otel-fanout never holds up Honeycomb
+      otlp_http/fanout:
+        endpoint: http://otel-fanout:4318
+        retry_on_failure: {max_elapsed_time: 60s}
+        sending_queue: {queue_size: 200}
     service:
       telemetry:
         logs:
@@ -68,15 +74,15 @@ data:
         traces:
           receivers: [otlp]
           processors: [memory_limiter, batch]
-          exporters: [otlp_http/honeycomb]
+          exporters: [otlp_http/honeycomb, otlp_http/fanout]
         logs:
           receivers: [otlp]
           processors: [memory_limiter, batch]
-          exporters: [otlp_http/honeycomb]
+          exporters: [otlp_http/honeycomb, otlp_http/fanout]
         metrics:
           receivers: [otlp, k8s_cluster]
           processors: [memory_limiter, k8s_attributes, transform/service-name, batch]
-          exporters: [otlp_http/honeycomb-metrics]
+          exporters: [otlp_http/honeycomb-metrics, otlp_http/fanout]
   honeycomb-dogfood.yaml: |
     # honeycomb.yaml plus a copy of everything to Honeycomb US Dogfood (HONEYCOMB_DOGFOOD_INGEST_KEY). Keep the two in step.
     receivers:
@@ -137,6 +143,11 @@ data:
         headers:
           x-honeycomb-team: ${env:HONEYCOMB_DOGFOOD_INGEST_KEY}
           x-honeycomb-dataset: fakeco-metrics
+      # the class fan-out (k8s/fanout.yaml); its own queue, so a slow or missing otel-fanout never holds up Honeycomb
+      otlp_http/fanout:
+        endpoint: http://otel-fanout:4318
+        retry_on_failure: {max_elapsed_time: 60s}
+        sending_queue: {queue_size: 200}
     service:
       telemetry:
         logs:
@@ -145,15 +156,15 @@ data:
         traces:
           receivers: [otlp]
           processors: [memory_limiter, batch]
-          exporters: [otlp_http/honeycomb, otlp_http/dogfood]
+          exporters: [otlp_http/honeycomb, otlp_http/dogfood, otlp_http/fanout]
         logs:
           receivers: [otlp]
           processors: [memory_limiter, batch]
-          exporters: [otlp_http/honeycomb, otlp_http/dogfood]
+          exporters: [otlp_http/honeycomb, otlp_http/dogfood, otlp_http/fanout]
         metrics:
           receivers: [otlp, k8s_cluster]
           processors: [memory_limiter, k8s_attributes, transform/service-name, batch]
-          exporters: [otlp_http/honeycomb-metrics, otlp_http/dogfood-metrics]
+          exporters: [otlp_http/honeycomb-metrics, otlp_http/dogfood-metrics, otlp_http/fanout]
   no-key.yaml: |
     # No ingest key yet: take the telemetry and count it in the collector's log, so that the services run the same way.
     receivers:
