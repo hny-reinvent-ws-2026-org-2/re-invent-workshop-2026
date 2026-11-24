@@ -15,8 +15,7 @@ final class ChatSnapshotTests: XCTestCase {
         let settings = AppSettings(defaults: UserDefaults(suiteName: "ChatSnapshotTests")!)
         let session = SessionStore(defaults: UserDefaults(suiteName: "ChatSnapshotTests.session")!)
         session.set(token: "t", person: Person(id: "CUS-0007", role: .customer, name: "Priya Shah"))
-        app = AppModel(settings: settings, session: session,
-                       api: ApiClient(settings: settings, session: session, appVersion: "test", configuration: StubServer.configuration))
+        app = AppModel.forTests(settings: settings, session: session, appVersion: "test")
     }
 
     private static var outDir: URL {

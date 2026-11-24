@@ -25,25 +25,11 @@ struct SignInScreen: View {
             onOpenSettings: { showSettings = true }
         )
         .load($personas, id: reloads) { try await app.api.personas() }
-        .sheet(isPresented: $showSettings) {
-            ServerSettingsSheet(
-                serverURL: app.settings.serverURL,
-                otlpOverride: app.settings.otlpOverride,
-                defaultServerURL: app.settings.defaultServerURL,
-                activeOtlpURL: Telemetry.otlpURL,
-                sessionId: Telemetry.sessionId,
-                onSave: { server, otlp in
-                    let oldServer = app.settings.serverURL
-                    app.settings.serverURL = server
-                    app.settings.otlpOverride = otlp
-                    showSettings = false
-                    signInError = nil
-                    // A new server starts a fresh load (no stale list from the old one).
-                    if app.settings.serverURL != oldServer { personas = Load() }
-                    reloads += 1
-                },
-                onCancel: { showSettings = false }
-            )
+        .serverSettingsSheet(isPresented: $showSettings) { serverChanged in
+            signInError = nil
+            // A new server starts a fresh load (no stale list from the old one).
+            if serverChanged { personas = Load() }
+            reloads += 1
         }
         .telemetryScreen("SignInScreen")
     }
@@ -146,7 +132,7 @@ struct SignInContent: View {
     }
 }
 
-private struct BrandMark: View {
+struct BrandMark: View {
     var body: some View {
         Text("F")
             .font(.system(size: 15, weight: .bold))

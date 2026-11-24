@@ -83,8 +83,7 @@ final class SignInLogicTests: XCTestCase {
         session.clear()
         let settings = AppSettings(defaults: UserDefaults(suiteName: "SignInLogicTests.settings")!)
         settings.serverURL = "http://stub.test"
-        app = AppModel(settings: settings, session: session,
-                       api: ApiClient(settings: settings, session: session, appVersion: "test", configuration: StubServer.configuration))
+        app = AppModel.forTests(settings: settings, session: session, appVersion: "test")
     }
 
     func testSignInCallsMeWithTheNewTokenAndKeepsTheAccountId() async throws {

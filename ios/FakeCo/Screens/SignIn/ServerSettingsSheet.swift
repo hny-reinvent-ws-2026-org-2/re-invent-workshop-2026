@@ -92,6 +92,42 @@ struct ServerSettingsSheet: View {
     }
 }
 
+extension View {
+    /// The Server settings sheet on the app's settings: saves the two fields and tells the app when the server changed
+    /// (a token or a gate of another server). `onSaved` gets whether it did.
+    func serverSettingsSheet(isPresented: Binding<Bool>, onSaved: @escaping (_ serverChanged: Bool) -> Void) -> some View {
+        modifier(ServerSettingsHost(isPresented: isPresented, onSaved: onSaved))
+    }
+}
+
+private struct ServerSettingsHost: ViewModifier {
+    @Environment(AppModel.self) private var app
+    @Binding var isPresented: Bool
+    let onSaved: (Bool) -> Void
+
+    func body(content: Content) -> some View {
+        content.sheet(isPresented: $isPresented) {
+            ServerSettingsSheet(
+                serverURL: app.settings.serverURL,
+                otlpOverride: app.settings.otlpOverride,
+                defaultServerURL: app.settings.defaultServerURL,
+                activeOtlpURL: Telemetry.otlpURL,
+                sessionId: Telemetry.sessionId,
+                onSave: { server, otlp in
+                    let oldServer = app.settings.serverURL
+                    app.settings.serverURL = server
+                    app.settings.otlpOverride = otlp
+                    isPresented = false
+                    let changed = app.settings.serverURL != oldServer
+                    if changed { app.serverChanged() }
+                    onSaved(changed)
+                },
+                onCancel: { isPresented = false }
+            )
+        }
+    }
+}
+
 #if DEBUG
 #Preview {
     ServerSettingsSheet(serverURL: "http://localhost:30080", otlpOverride: "", defaultServerURL: "http://localhost:30080",

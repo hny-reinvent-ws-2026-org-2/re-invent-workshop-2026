@@ -453,6 +453,18 @@ struct Hold: Codable, Hashable, Identifiable, Sendable {
     var id: String { transfer.id }
 }
 
+/// POST /gate/login (the demo gate). The server also sends `username`, which the app does not keep.
+struct GateLoginRequest: Codable, Sendable {
+    var username: String
+    var password: String
+}
+
+struct GateLoginResponse: Codable, Sendable {
+    var token: String
+    /// Unix seconds.
+    var expiresAt: Double
+}
+
 struct ErrorBody: Codable, Sendable {
     var error: ErrorDetail?
 }

@@ -79,17 +79,24 @@ struct ChatResult: Sendable {
 final class ApiClient: @unchecked Sendable {
     private let settings: AppSettings
     private let session: SessionStore
+    private let gate: GateStore
     private let appVersion: String
     private let urlSession: URLSession
     private let chatURLSession: URLSession
 
-    /// Called on the main actor when a call with a token comes back 401 (sign in again).
+    /// Called on the main actor when a call with a person's token comes back 401 (sign in again).
     @MainActor var onUnauthorized: () -> Void = {}
 
+    /// Called on the main actor when a call comes back 401 with the code `gate_required`: the demo gate wants a sign-in.
+    /// The argument is the gate token the call carried (nil when it had none).
+    @MainActor var onGateRequired: (String?) -> Void = { _ in }
+
     /// `configuration` is for tests (a stub URLProtocol); the app uses the default.
-    init(settings: AppSettings, session: SessionStore, appVersion: String, configuration: URLSessionConfiguration = .default) {
+    init(settings: AppSettings, session: SessionStore, gate: GateStore, appVersion: String,
+         configuration: URLSessionConfiguration = .default) {
         self.settings = settings
         self.session = session
+        self.gate = gate
         self.appVersion = appVersion
         let normal = configuration.copy() as! URLSessionConfiguration
         normal.timeoutIntervalForRequest = 30
@@ -107,6 +114,14 @@ final class ApiClient: @unchecked Sendable {
     func login(userId: String) async throws -> LoginResponse { try await post("/login", ["user_id": userId]) }
     func me() async throws -> Person { try await get("/me") }
 
+    // MARK: The demo gate (README.md, "The demo gate"; not under /api)
+
+    /// POST /gate/login. Sends neither token and never treats a 401 as "sign in again": a wrong password is `gate_login_failed`.
+    func gateLogin(username: String, password: String) async throws -> GateLoginResponse {
+        let body = try ApiJSON.encoder.encode(GateLoginRequest(username: username, password: password))
+        return try decode(try await send("POST", "/gate/login", body: body, urlSession: urlSession, tag: nil, authenticated: false))
+    }
+
     // MARK: 3.2 Customer
     func summary() async throws -> Summary { try await get("/summary") }
     func trades(status: String = "all") async throws -> [Trade] { try await get("/trades\(qs(("status", status)))") }
@@ -121,7 +136,7 @@ final class ApiClient: @unchecked Sendable {
         let tag = ChatCallTag(chip: chip)
         defer { ChatCallTag.close(tag) }
         let body = try ApiJSON.encoder.encode(ChatRequest(conversationId: conversationId, message: message, chip: chip))
-        let res: ChatResponse = try decode(try await send("POST", "/chat", body: body, urlSession: chatURLSession, tag: tag))
+        let res: ChatResponse = try decode(try await send("POST", "/api/chat", body: body, urlSession: chatURLSession, tag: tag))
         return ChatResult(response: res, clientSpan: tag.spanContext, clientSpanEnd: tag.end)
     }
 
@@ -145,11 +160,11 @@ final class ApiClient: @unchecked Sendable {
     // MARK: Plumbing
 
     private func get<R: Decodable>(_ path: String) async throws -> R {
-        try decode(try await send("GET", path, body: nil, urlSession: urlSession, tag: nil))
+        try decode(try await send("GET", "/api\(path)", body: nil, urlSession: urlSession, tag: nil))
     }
 
     private func post<B: Encodable, R: Decodable>(_ path: String, _ body: B) async throws -> R {
-        try decode(try await send("POST", path, body: try ApiJSON.encoder.encode(body), urlSession: urlSession, tag: nil))
+        try decode(try await send("POST", "/api\(path)", body: try ApiJSON.encoder.encode(body), urlSession: urlSession, tag: nil))
     }
 
     private func decode<R: Decodable>(_ data: Data) throws -> R {
@@ -160,13 +175,16 @@ final class ApiClient: @unchecked Sendable {
         }
     }
 
-    /// Sends one request and returns the response body, or throws `ApiError`.
-    private func send(_ method: String, _ path: String, body: Data?, urlSession: URLSession, tag: ChatCallTag?) async throws -> Data {
+    /// Sends one request to `<server><path>` and returns the response body, or throws `ApiError`. `authenticated: false`
+    /// leaves out the person's and the gate's token and ignores a 401 (the gate sign-in itself).
+    private func send(_ method: String, _ path: String, body: Data?, urlSession: URLSession, tag: ChatCallTag?,
+                      authenticated: Bool = true) async throws -> Data {
         let server = settings.serverURL
-        guard let url = URL(string: "\(server)/api\(path)"), let scheme = url.scheme, ["http", "https"].contains(scheme), url.host != nil else {
+        guard let url = URL(string: "\(server)\(path)"), let scheme = url.scheme, ["http", "https"].contains(scheme), url.host != nil else {
             throw ApiError(status: 0, code: "bad_url", message: "The server address is not a valid URL: \(server)")
         }
-        let token = session.token
+        let token = authenticated ? session.token : nil
+        let gateToken = authenticated ? gate.token : nil
         var request = URLRequest(url: url)
         request.httpMethod = method
         request.httpBody = body
@@ -175,6 +193,8 @@ final class ApiClient: @unchecked Sendable {
         // The backend's app_hang_on_send fault looks at this (SPEC 3.5).
         request.setValue(appVersion, forHTTPHeaderField: "x-app-version")
         if let token { request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        // The gate's token has its own header: Authorization is the person's.
+        if let gateToken { request.setValue(gateToken, forHTTPHeaderField: "X-Gate-Token") }
         if let tag { ChatCallTag.register(tag, on: &request) }
 
         // A completion-handler data task: the form the URLSession instrumentation instruments most reliably.
@@ -192,7 +212,13 @@ final class ApiClient: @unchecked Sendable {
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             let detail = (try? ApiJSON.decoder.decode(ErrorBody.self, from: data))?.error
-            if status == 401, token != nil { await MainActor.run { onUnauthorized() } }
+            if authenticated, status == 401 {
+                if detail?.code == "gate_required" {
+                    await MainActor.run { onGateRequired(gateToken) }
+                } else if token != nil {
+                    await MainActor.run { onUnauthorized() }
+                }
+            }
             let message = detail?.message.nonEmpty ?? "\(status) \(HTTPURLResponse.localizedString(forStatusCode: status))"
             throw ApiError(status: status, code: detail?.code ?? "error", message: message)
         }

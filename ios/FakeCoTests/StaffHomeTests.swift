@@ -17,8 +17,7 @@ final class StaffHomeTests: XCTestCase {
         session.set(token: "t1", person: Self.ava)
         let settings = AppSettings(defaults: UserDefaults(suiteName: "StaffHomeTests.settings")!)
         settings.serverURL = "http://stub.test"
-        app = AppModel(settings: settings, session: session,
-                       api: ApiClient(settings: settings, session: session, appVersion: "0.2.0-demo", configuration: StubServer.configuration))
+        app = AppModel.forTests(settings: settings, session: session, appVersion: "0.2.0-demo")
     }
 
     override func tearDown() async throws {
