@@ -1,4 +1,5 @@
 import Foundation
+@testable import FakeCo
 
 /// A URLProtocol that answers API requests from a table, so tests run without a server. It records every request
 /// with its headers.
@@ -55,4 +56,13 @@ final class StubServer: URLProtocol {
     }
 
     override func stopLoading() {}
+}
+
+extension AppModel {
+    /// An app model whose API client talks to `StubServer`, with a gate whose token is kept in a test Keychain service.
+    static func forTests(settings: AppSettings, session: SessionStore, appVersion: String) -> AppModel {
+        let gate = GateStore(settings: settings, keychain: Keychain(service: "com.fakeco.securities.tests.gate"))
+        let api = ApiClient(settings: settings, session: session, gate: gate, appVersion: appVersion, configuration: StubServer.configuration)
+        return AppModel(settings: settings, session: session, gate: gate, api: api)
+    }
 }

@@ -30,8 +30,7 @@ final class TelemetryTests: XCTestCase {
         StubServer.reset()
         let settings = AppSettings(defaults: UserDefaults(suiteName: "TelemetryTests.settings")!)
         settings.serverURL = "http://stub.test"
-        app = AppModel(settings: settings, session: Self.session,
-                       api: ApiClient(settings: settings, session: Self.session, appVersion: "0.2.0-demo", configuration: StubServer.configuration))
+        app = AppModel.forTests(settings: settings, session: Self.session, appVersion: "0.2.0-demo")
     }
 
     private func apiSpans() -> [SpanData] { Self.spans.getFinishedSpanItems().filter { $0.kind == .client } }
@@ -92,6 +91,42 @@ final class TelemetryTests: XCTestCase {
         XCTAssertEqual(span.attributes["app.staff.id"], .string("OPS-kai"))
         XCTAssertEqual(span.attributes["app.persona.role"], .string("operations"))
         XCTAssertNil(span.attributes["app.customer.id"])
+    }
+
+    func testGateScreenShownAndFailedAndSuccessfulSignIn() async throws {
+        let username = "alice.private", password = "hunter2-private"
+        app.gateScreenShown(reason: .expired)
+        StubServer.reply("POST /gate/login", status: 401, #"{"error": {"code": "gate_login_failed", "message": "Wrong username or password."}}"#)
+        do {
+            try await app.gateSignIn(username: username, password: password)
+            XCTFail("sign-in should fail")
+        } catch is ApiError {}
+        StubServer.reply("POST /gate/login", #"{"token": "g1", "expires_at": 4102444800, "username": "alice.private"}"#)
+        try await app.gateSignIn(username: username, password: password)
+
+        let shown = try XCTUnwrap(newLogs().first { $0.eventName == "app.gate.shown" })
+        XCTAssertEqual(shown.attributes["app.gate.reason"], .string("gate_required"))
+
+        let failed = try XCTUnwrap(newLogs().first { $0.body == .string("gate sign in failed: gate_login_failed") })
+        XCTAssertEqual(failed.severity, .warn)
+        XCTAssertEqual(failed.attributes["http.response.status_code"], .int(401))
+
+        let signedIn = try XCTUnwrap(newLogs().first { $0.eventName == "app.gate.sign_in" })
+        XCTAssertEqual(signedIn.attributes["app.gate.failed_attempts"], .int(1))
+        guard case let .int(ms)? = signedIn.attributes["app.gate.time_to_sign_in_ms"] else { return XCTFail("no time to sign in") }
+        XCTAssertGreaterThanOrEqual(ms, 0)
+
+        let spans = Self.spans.getFinishedSpanItems().filter { $0.name == "GateSignIn" }
+        XCTAssertEqual(spans.count, 2)
+        XCTAssertEqual(spans.map { $0.status.isError }, [true, false])
+        XCTAssertEqual(spans.map { $0.attributes["http.response.status_code"] }, [.int(401), .int(200)])
+
+        // Neither the username nor the password is in any span or log record: attribute, body or event name.
+        var everything = Self.spans.getFinishedSpanItems().flatMap { span in [span.name] + span.attributes.map { "\($0.key)=\($0.value)" } }
+        everything += newLogs().flatMap { r in [r.body?.description ?? "", r.eventName ?? ""] + r.attributes.map { "\($0.key)=\($0.value)" } }
+        for secret in [username, password, "alice", "hunter2"] {
+            XCTAssertFalse(everything.contains { $0.contains(secret) }, "\(secret) is in telemetry")
+        }
     }
 
     func testChatSpanRecordsAndFeedback() async throws {
