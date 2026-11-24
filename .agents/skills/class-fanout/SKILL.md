@@ -42,24 +42,26 @@ missing, the fan-out code is not on the Box yet: it needs the PR merged and `scr
 
 ## 4. Alerts
 
-`fanout-watch` writes one event per team every 5 minutes to the dataset `fanout-health` of the main environment
-(`reinvent-team-agent-ws`, team `ca`). Create these triggers there with the owner's OK, sending to the Slack channel they name (Honeycomb
-MCP `create_recipient` / `create_trigger`, or the Triggers API with a key that has Manage Triggers):
+`fanout-watch` sends gauges every 5 minutes (`fanout.team.*`, `service.name=fanout-watch`) to `fakeco-metrics` of the main environment
+(`reinvent-team-agent-ws`, team `ca`), and the main collector already sends the pods' Kubernetes state there. Create these triggers on
+`fakeco-metrics` with the owner's OK, sending to the Slack channel they name (Honeycomb MCP `create_recipient` / `create_trigger`):
 
-| Trigger | Query (dataset fanout-health) | Range, frequency | Fires when |
+| Trigger | Query (dataset fakeco-metrics) | Range, frequency | Fires when |
 |---|---|---|---|
-| Class team gets no data | `MAX(minutes_since_last_ok_send)` where `enabled = true`, by `team_id`, `name` | 10 min, 5 min | `> 10` |
-| Class team rejects data | `SUM(sends_failed)` where `enabled = true`, by `team_id`, `name` | 10 min, 5 min | `> 0` |
-| Class team's datasets go stale | `MAX(minutes_since_last_write)` where `enabled = true`, by `team_id`, `name` | 10 min, 5 min | `> 60` |
-| fanout-watch stopped | `COUNT` | 15 min, 5 min | `< 1` |
+| Class team gets no data | `MAX(fanout.team.minutes_since_last_ok_send)` where `fanout.enabled = true`, by `team.id`, `team.name` | 10 min, 5 min | `> 10` |
+| Class team rejects data | `SUM(fanout.team.sends_failed)` where `fanout.enabled = true`, by `team.id`, `team.name` | 10 min, 5 min | `> 0` |
+| Class team's datasets go stale | `MAX(fanout.team.minutes_since_last_trace_write)` where `fanout.enabled = true`, by `team.id`, `team.name` | 10 min, 5 min | `> 120` |
+| fanout-watch silent | `COUNT` where `service.name = fanout-watch` | 15 min, 5 min | `< 1` |
+| Fan-out pods not available | `MAX(k8s.deployment.desired) - MIN(k8s.deployment.available)` where `k8s.deployment.name` in `fanout-watch`, `otel-fanout`, by `k8s.deployment.name` | 10 min, 5 min | `> 0` |
 
-The first three alert on "greater than", so Honeycomb's handling of "no data" does not matter. The fourth relies on it: test it once by
-scaling `fanout-watch` to 0 (with the owner's OK) and checking that it fires. Honeycomb updates `last_written_at` only every 10 to 20
-minutes (main shows the same lag), so `minutes_since_last_write` is the slow end-to-end check and `minutes_since_last_ok_send` the fast one.
+All but "fanout-watch silent" alert on "greater than", so Honeycomb's handling of "no data" does not matter; "Fan-out pods not available"
+comes from the main collector, not from fanout-watch, so it still works when fanout-watch is gone. "fanout-watch silent" relies on a trigger
+treating no data as 0, and catches a watcher that runs but is stuck: test it once by scaling `fanout-watch` to 0 (with the owner's OK).
+`last_written_at` is coarse (a metrics dataset can show an hour while data flows), so the stale trigger uses traces only and 120 minutes.
 
 ## 5. A failing team
 
-An alert or `status` names the team. Read `check_error` in its newest `fanout-health` event: HTTP 401 means a revoked or wrong key, 429 a
+An alert or `status` names the team. Read the attribute `fanout.check_error` on its newest `fanout.team.*` gauges: HTTP 401 means a revoked or wrong key, 429 a
 rate or quota limit. Tell the owner and offer `scripts/fanout.sh off <ID>`. After they fix the key: a CSV with that row only, `keys`, then
 `on <ID>`. What a team missed while off is not sent later.
 

@@ -88,3 +88,25 @@ def test_watch_reports_missing_data_and_failed_sends_as_numbers(tmp_path, monkey
     assert first["i1"]["enabled"] is False and "minutes_since_last_write" not in first["i1"]
     assert (second["1"]["sends_ok"], second["2"]["sends_failed"]) == (30, 0)   # since the last check
     assert third["1"]["sends_ok"] == 5
+
+
+def test_a_check_becomes_one_gauge_point_per_team_and_nothing_is_repeated():
+    from opentelemetry.sdk.metrics import _Gauge
+    from opentelemetry.sdk.metrics.export import AggregationTemporality, InMemoryMetricReader
+    reader = InMemoryMetricReader(preferred_temporality={_Gauge: AggregationTemporality.DELTA})   # as exporter() asks
+    instruments = fanout.gauges(fanout.meter_provider(reader))
+    fanout.record(instruments, [
+        {"team_id": "1", "name": "n1", "team": "team-1", "enabled": True, "sends_ok": 30.0, "sends_failed": 0.0, "minutes_since_last_ok_send": 0,
+         "minutes_since_last_trace_write": 3.0, "minutes_since_last_metrics_write": 12.0, "minutes_since_last_write": 12.0},
+        {"team_id": "i1", "name": "ni1", "team": "team-i1", "enabled": False, "sends_ok": 0.0, "sends_failed": 0.0}])
+
+    def points():
+        data = reader.get_metrics_data()
+        return {(m.name, p.attributes["team.id"]): (p.value, dict(p.attributes))
+                for rm in (data.resource_metrics if data else []) for sm in rm.scope_metrics for m in sm.metrics for p in m.data.data_points}
+
+    got = points()
+    assert got[("fanout.team.minutes_since_last_write", "1")][0] == 12.0 and got[("fanout.team.sends_ok", "1")][0] == 30.0
+    assert got[("fanout.team.sends_ok", "1")][1] == {"team.id": "1", "team.name": "n1", "team.slug": "team-1", "fanout.enabled": True}
+    assert ("fanout.team.minutes_since_last_ok_send", "i1") not in got and got[("fanout.team.sends_ok", "i1")][1]["fanout.enabled"] is False
+    assert points() == {}   # no check since: a stopped or stuck watcher sends no old values

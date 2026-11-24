@@ -3,7 +3,8 @@
 # The teams, their keys and which ones are on live in the Secret `honeycomb-fanout`, which scripts/fanout.py writes (never by hand, and never
 # here: an apply must not overwrite it). Its FANOUT_CONFIG is the exporters of the teams that are on, merged over base.yaml; without the
 # Secret, or with every team off, otel-fanout takes the telemetry and drops it (the nop exporter), so the main collector always has somewhere to send.
-# fanout-watch checks every team every 5 minutes and writes one event per team to the dataset fanout-health of the main environment.
+# fanout-watch checks every team every 5 minutes and sends gauges per team (fanout.team.*) to fakeco-metrics of the main environment, directly
+# to Honeycomb and not through otel-collector (which would copy them into every class team).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -106,7 +107,7 @@ spec:
           imagePullPolicy: IfNotPresent
           args: ["fakeco.fanout"]
           env:
-            # it writes fanout-health to the main environment with the main ingest key
+            # it sends its gauges to the main environment with the main ingest key
             - name: HONEYCOMB_INGEST_KEY
               valueFrom: {secretKeyRef: {name: honeycomb, key: HONEYCOMB_INGEST_KEY, optional: true}}
             - name: HONEYCOMB_API_URL
