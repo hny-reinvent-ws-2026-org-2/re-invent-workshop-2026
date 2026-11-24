@@ -65,9 +65,9 @@ def test_watch_reports_missing_data_and_failed_sends_as_numbers(tmp_path, monkey
             return httpx.Response(200, text="".join(
                 f'otelcol_exporter_sent_spans_total{{exporter="otlp_http/team-{t}",service_name="otelcol-k8s"}} {n}\n'
                 f'otelcol_exporter_send_failed_metric_points_total{{exporter="otlp_http/team-{t}-metrics"}} {50 if t == "2" else 0}\n' for t, n in sent.items()))
-        if req.headers["X-Honeycomb-Team"] == "config-1":   # traces 3 minutes ago, metrics 12 minutes ago
+        if req.headers["X-Honeycomb-Team"] == "config-1":   # traces 3 minutes ago, metrics 12 minutes ago (a newer team: its own metrics dataset)
             return httpx.Response(200, json=[{"slug": "concierge-api", "last_written_at": iso(30)}, {"slug": "loadgen", "last_written_at": iso(3)},
-                                             {"slug": "fakeco-metrics", "last_written_at": iso(12)}])
+                                             {"slug": "metrics", "dataset_type": "metrics", "last_written_at": iso(12)}])
         return httpx.Response(200, json=[])   # team 2 never got anything
 
     async def run():

@@ -28,6 +28,12 @@ ID = re.compile(r"^[A-Za-z0-9]{1,16}$")
 METRICS_DATASET = "fakeco-metrics"
 
 
+def is_metrics(dataset):
+    """The metrics dataset of a team: fakeco-metrics, the dataset the exporter's header names, in older environments; newer teams keep
+    OTLP metrics in a metrics dataset of their own (dataset_type "metrics", named "metrics") whatever the header says."""
+    return dataset.get("slug") == METRICS_DATASET or dataset.get("dataset_type") == "metrics"
+
+
 def kubectl(*args, stdin=None, check=True):
     cmd = shlex.split(os.environ.get("KUBECTL", "kubectl")) + ["-n", NS, *args]
     done = subprocess.run(cmd, input=stdin, capture_output=True, text=True)
@@ -209,7 +215,7 @@ def last_writes(api_url, team, now):
     for d in datasets:
         if d.get("last_written_at"):
             t = datetime.datetime.fromisoformat(d["last_written_at"].replace("Z", "+00:00")).timestamp()
-            k = "metrics" if d.get("slug") == METRICS_DATASET else "traces"
+            k = "metrics" if is_metrics(d) else "traces"
             newest[k] = max(newest.get(k, 0), t)
     req = urllib.request.Request(api_url.rstrip("/") + "/1/markers", headers={"X-Honeycomb-Team": team["configuration_key"]})
     try:
