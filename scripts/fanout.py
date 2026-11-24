@@ -217,7 +217,7 @@ def last_writes(api_url, team, now):
             t = datetime.datetime.fromisoformat(d["last_written_at"].replace("Z", "+00:00")).timestamp()
             k = "metrics" if is_metrics(d) else "traces"
             newest[k] = max(newest.get(k, 0), t)
-    req = urllib.request.Request(api_url.rstrip("/") + "/1/markers", headers={"X-Honeycomb-Team": team["configuration_key"]})
+    req = urllib.request.Request(api_url.rstrip("/") + "/1/markers/__all__", headers={"X-Honeycomb-Team": team["configuration_key"]})
     try:
         with urllib.request.urlopen(req, timeout=15) as r:
             starts = [m.get("start_time") or 0 for m in json.load(r)]

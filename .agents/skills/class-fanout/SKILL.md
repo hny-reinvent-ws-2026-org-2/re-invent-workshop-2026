@@ -34,7 +34,8 @@ missing, the fan-out code is not on the Box yet: it needs the PR merged and `scr
 ## 3. Canary, then everyone
 
 1. On the owner's word, switch on two teams, such as one student and one instructor: `scripts/fanout.sh on 1 21`.
-2. After 2 to 3 minutes, `scripts/fanout.sh status`: both teams have small numbers under traces/logs and metrics, sent ok above 0, failed 0.
+2. After 2 to 3 minutes, `scripts/fanout.sh status`: both teams have sent ok above 0 and failed 0. Traces/logs and metrics can show up
+   to about 20 minutes even when data flows (Honeycomb's `last_written_at` is coarse); `never` there is the problem.
    `marker` shows minutes since the team's newest marker; markers come with the next one in main (deploy, fault flag, story). If the owner
    wants proof now, a test marker also lands in main and Dogfood, so ask first.
 3. Then `scripts/fanout.sh on` for all teams, and `status` again a few minutes later.
@@ -47,12 +48,14 @@ MCP `create_recipient` / `create_trigger`, or the Triggers API with a key that h
 
 | Trigger | Query (dataset fanout-health) | Range, frequency | Fires when |
 |---|---|---|---|
-| Class team gets no data | `MAX(minutes_since_last_write)` where `enabled = true`, by `team_id`, `name` | 10 min, 5 min | `> 10` |
+| Class team gets no data | `MAX(minutes_since_last_ok_send)` where `enabled = true`, by `team_id`, `name` | 10 min, 5 min | `> 10` |
 | Class team rejects data | `SUM(sends_failed)` where `enabled = true`, by `team_id`, `name` | 10 min, 5 min | `> 0` |
+| Class team's datasets go stale | `MAX(minutes_since_last_write)` where `enabled = true`, by `team_id`, `name` | 10 min, 5 min | `> 60` |
 | fanout-watch stopped | `COUNT` | 15 min, 5 min | `< 1` |
 
-The first two alert on "greater than", so Honeycomb's handling of "no data" does not matter. The third relies on it: test it once by
-scaling `fanout-watch` to 0 (with the owner's OK) and checking that it fires.
+The first three alert on "greater than", so Honeycomb's handling of "no data" does not matter. The fourth relies on it: test it once by
+scaling `fanout-watch` to 0 (with the owner's OK) and checking that it fires. Honeycomb updates `last_written_at` only every 10 to 20
+minutes (main shows the same lag), so `minutes_since_last_write` is the slow end-to-end check and `minutes_since_last_ok_send` the fast one.
 
 ## 5. A failing team
 

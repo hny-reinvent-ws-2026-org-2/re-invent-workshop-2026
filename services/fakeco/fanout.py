@@ -6,8 +6,10 @@ a minute after the Secret changes, so it is read again on every use. The telemet
 
 `python -m fakeco.fanout` is fanout-watch. A trigger cannot see telemetry that does not arrive, so every 5 minutes it writes one event per team
 to the dataset fanout-health of the main environment, and a team that stops getting data shows up as a number that grows:
-minutes_since_last_write (the later of the newest service dataset and fakeco-metrics, from the team's own datasets list), sends_ok and
-sends_failed (otel-fanout's exporter counters since the last check). A team whose datasets cannot be read gets NEVER minutes and check_error.
+- sends_ok and sends_failed: otel-fanout's exporter counters since the last check (what Honeycomb accepted or refused);
+- minutes_since_last_ok_send: since a check last saw sends_ok above 0 (or since the team was turned on, or fanout-watch started);
+- minutes_since_last_write: the later of the newest service dataset and the metrics dataset, from the team's own datasets list. Honeycomb
+  updates last_written_at only every 10 to 20 minutes, so it is the slow end-to-end check. NEVER, with check_error, when the list cannot be read.
 Keys are never logged.
 """
 import asyncio, datetime, json, logging, os, re, time
@@ -72,9 +74,11 @@ async def last_writes(client, api_url, team, now):
     return _minutes(now, newest["traces"]), _minutes(now, newest["metrics"])
 
 
-async def check(prev, metrics_url, client):
-    """One event per team; prev holds the counters of the last check and is updated."""
+async def check(state, metrics_url, client):
+    """One event per team; state holds what the earlier checks saw and is updated."""
     doc, now = load(), time.time()
+    prev, last_ok, was_on = state.setdefault("counters", {}), state.setdefault("last_ok", {}), state.setdefault("enabled", {})
+    started = state.setdefault("started", now)
     try:
         r = await client.get(metrics_url)
         r.raise_for_status()
@@ -90,7 +94,13 @@ async def check(prev, metrics_url, client):
             # no earlier check, or otel-fanout restarted (its counters start again at 0): count from 0
             base = p if p and p["ok"] <= c["ok"] and p["failed"] <= c["failed"] else {"ok": 0.0, "failed": 0.0}
             ev["sends_ok"], ev["sends_failed"] = c["ok"] - base["ok"], c["failed"] - base["failed"]
+            if ev["sends_ok"] > 0:
+                last_ok[t["id"]] = now
+        if ev["enabled"] and not was_on.get(t["id"], True):
+            last_ok[t["id"]] = max(last_ok.get(t["id"], 0), now)   # just turned on: its time without sends starts now
+        was_on[t["id"]] = ev["enabled"]
         if ev["enabled"]:
+            ev["minutes_since_last_ok_send"] = _minutes(now, last_ok.get(t["id"], started))
             try:
                 ev["minutes_since_last_trace_write"], ev["minutes_since_last_metrics_write"] = await last_writes(client, doc["api_url"], t, now)
             except Exception as e:
@@ -118,13 +128,13 @@ async def send(client, events):
 
 
 async def watch(interval_s, metrics_url):
-    prev = {}
+    state = {}
     async with httpx.AsyncClient(timeout=10) as client:
         while True:
             try:
-                events = await check(prev, metrics_url, client)
+                events = await check(state, metrics_url, client)
                 await send(client, events)
-                late = [e["team_id"] for e in events if e.get("minutes_since_last_write", 0) > 10 or e.get("sends_failed")]
+                late = [e["team_id"] for e in events if e.get("minutes_since_last_ok_send", 0) > 10 or e.get("sends_failed")]
                 log.info("checked %d teams (%d on); late or failing: %s", len(events), sum(e["enabled"] for e in events), ", ".join(late) or "none")
             except Exception as e:
                 log.warning("check failed (%s)", type(e).__name__)
