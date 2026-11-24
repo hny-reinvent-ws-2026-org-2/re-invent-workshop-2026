@@ -1,0 +1,121 @@
+# The class fan-out (README, "Send a copy to a class"): a copy of every trace, log and metric to the Honeycomb teams of a training class.
+# The main collector sends everything it exports to Honeycomb to `otel-fanout` as well; otel-fanout sends it on to each team that is on.
+# The teams, their keys and which ones are on live in the Secret `honeycomb-fanout`, which scripts/fanout.py writes (never by hand, and never
+# here: an apply must not overwrite it). Its FANOUT_CONFIG is the exporters of the teams that are on, merged over base.yaml; without the
+# Secret, or with every team off, otel-fanout takes the telemetry and drops it (the nop exporter), so the main collector always has somewhere to send.
+# fanout-watch checks every team every 5 minutes and writes one event per team to the dataset fanout-health of the main environment.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: otel-fanout
+data:
+  base.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          http:
+            endpoint: 0.0.0.0:4318
+    processors:
+      memory_limiter:
+        check_interval: 1s
+        limit_mib: 400
+        spike_limit_mib: 100
+      batch:
+        timeout: 2s
+    exporters:
+      nop: {}
+    service:
+      telemetry:
+        logs:
+          level: warn
+        # per exporter (one per team and signal): otelcol_exporter_sent_*, otelcol_exporter_send_failed_*; fanout-watch and `fanout.py status` read them
+        metrics:
+          readers:
+            - pull: {exporter: {prometheus: {host: 0.0.0.0, port: 8888}}}
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [memory_limiter, batch]
+          exporters: [nop]
+        logs:
+          receivers: [otlp]
+          processors: [memory_limiter, batch]
+          exporters: [nop]
+        metrics:
+          receivers: [otlp]
+          processors: [memory_limiter, batch]
+          exporters: [nop]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: otel-fanout
+  labels: {app: otel-fanout}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: otel-fanout}
+  template:
+    metadata:
+      labels: {app: otel-fanout}
+    spec:
+      containers:
+        - name: collector
+          image: otel/opentelemetry-collector-k8s:0.165.0
+          # later files win: the teams' exporter lists replace [nop]
+          args: ["--config=/conf/base.yaml", "--config=env:FANOUT_CONFIG"]
+          env:
+            - name: FANOUT_CONFIG
+              valueFrom: {secretKeyRef: {name: honeycomb-fanout, key: FANOUT_CONFIG, optional: true}}
+          ports: [{containerPort: 4318}, {containerPort: 8888}]
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 512Mi}
+          volumeMounts:
+            - {name: conf, mountPath: /conf}
+      volumes:
+        - name: conf
+          configMap: {name: otel-fanout}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: otel-fanout
+spec:
+  selector: {app: otel-fanout}
+  ports:
+    - {name: otlp, port: 4318, targetPort: 4318}
+    - {name: metrics, port: 8888, targetPort: 8888}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fanout-watch
+  labels: {app: fanout-watch, fakeco/kind: fanout}   # fakeco/kind: deploy-to-box.sh restarts it with the services when the image changes
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: fanout-watch}
+  template:
+    metadata:
+      labels: {app: fanout-watch, fakeco/kind: fanout}
+    spec:
+      containers:
+        - name: watch
+          image: fakeco-services:dev
+          imagePullPolicy: IfNotPresent
+          args: ["fakeco.fanout"]
+          env:
+            # it writes fanout-health to the main environment with the main ingest key
+            - name: HONEYCOMB_INGEST_KEY
+              valueFrom: {secretKeyRef: {name: honeycomb, key: HONEYCOMB_INGEST_KEY, optional: true}}
+            - name: HONEYCOMB_API_URL
+              valueFrom: {secretKeyRef: {name: honeycomb, key: HONEYCOMB_API_URL, optional: true}}
+          resources:
+            requests: {cpu: 5m, memory: 48Mi}
+            limits: {memory: 150Mi}
+          volumeMounts:
+            - {name: teams, mountPath: /etc/fakeco-fanout, readOnly: true}
+      volumes:
+        - name: teams
+          secret: {secretName: honeycomb-fanout, optional: true}
