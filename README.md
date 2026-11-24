@@ -95,7 +95,8 @@ At the default load this is roughly one million events a day, plus about 400,000
 ## Send a copy to a class
 
 For a training class, every student and instructor team can get its own copy of everything the first environment gets: traces, logs,
-metrics (in `fakeco-metrics`) and markers. The first environment and Dogfood stay as they are. The skill `.agents/skills/class-fanout` has the
+metrics and markers. Metrics go with the header `x-honeycomb-dataset: fakeco-metrics`; newer Honeycomb teams ignore it and keep them in a
+metrics dataset named `metrics`. The first environment and Dogfood stay as they are. The skill `.agents/skills/class-fanout` has the
 whole procedure, from the CSV to the teardown.
 
 - The main collector also sends everything to `otel-fanout` (`k8s/fanout.yaml`), which has two exporters per team that is on: one for traces
@@ -121,7 +122,7 @@ whole procedure, from the CSV to the teardown.
   change within about a minute. What a team misses while it is off is not sent later.
 - `fanout-watch` turns missing data into a number. Every 5 minutes it writes one event per team to the dataset `fanout-health` of the first
   environment: `team_id`, `name`, `team`, `enabled`, `minutes_since_last_write` (the later of the team's newest service dataset and
-  `fakeco-metrics`, from its own datasets list; 10000 when there is none or the list cannot be read, with `check_error`), and `sends_ok` and
+  its metrics dataset, `fakeco-metrics` or `metrics`, from its own datasets list; 10000 when there is none or the list cannot be read, with `check_error`), and `sends_ok` and
   `sends_failed` since the last check. Honeycomb triggers on that dataset can then alert on "greater than" conditions, which do not depend on
   how a trigger treats no data.
 - At the default load each team gets about 3.9 million events a day.

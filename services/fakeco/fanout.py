@@ -22,6 +22,12 @@ _COUNTER = re.compile(r'^otelcol_exporter_(sent|send_failed|enqueue_failed)_(?:s
 _EXPORTER = re.compile(r'exporter="otlp_http/team-([A-Za-z0-9]+?)(?:-metrics)?"')
 
 
+def is_metrics(dataset):
+    """The metrics dataset of a team: fakeco-metrics, the dataset the exporter's header names, in older environments; newer teams keep
+    OTLP metrics in a metrics dataset of their own (dataset_type "metrics", named "metrics") whatever the header says."""
+    return dataset.get("slug") == METRICS_DATASET or dataset.get("dataset_type") == "metrics"
+
+
 def load():
     """{"api_url": ..., "teams": [{"id", "name", "team", "environment", "ingest_key", "configuration_key", "enabled"}]}; no teams without the file."""
     try:
@@ -61,7 +67,7 @@ async def last_writes(client, api_url, team, now):
         if not d.get("last_written_at"):
             continue
         t = datetime.datetime.fromisoformat(d["last_written_at"].replace("Z", "+00:00")).timestamp()
-        k = "metrics" if d.get("slug") == METRICS_DATASET else "traces"
+        k = "metrics" if is_metrics(d) else "traces"
         newest[k] = max(newest[k] or 0, t)
     return _minutes(now, newest["traces"]), _minutes(now, newest["metrics"])
 
