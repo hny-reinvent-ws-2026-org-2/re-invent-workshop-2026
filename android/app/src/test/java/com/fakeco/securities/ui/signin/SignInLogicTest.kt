@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.fakeco.securities.AppSettings
 import com.fakeco.securities.api.ApiClient
 import com.fakeco.securities.api.ApiError
+import com.fakeco.securities.api.GateStore
 import com.fakeco.securities.api.Person
 import com.fakeco.securities.api.Role
 import com.fakeco.securities.api.SessionStore
@@ -91,7 +92,7 @@ class SignInLogicTest {
         val context = ApplicationProvider.getApplicationContext<Application>()
         val settings = AppSettings(context).apply { serverUrl = server.url("/").toString() }
         session = SessionStore(context)
-        api = ApiClient(settings, session, "test")
+        api = ApiClient(settings, session, GateStore(context.getSharedPreferences("test.gate", 0)), "test")
     }
 
     @After

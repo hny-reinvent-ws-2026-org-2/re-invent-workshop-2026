@@ -36,6 +36,13 @@ data class Personas(val customers: List<Person>, val staff: List<Person>)
 @Serializable
 data class LoginResponse(val token: String, val user: Person)
 
+/** POST /gate/login (README "The demo gate"). Not part of /api; the password is sent once and never stored. */
+@Serializable
+data class GateLoginRequest(val username: String, val password: String)
+
+@Serializable
+data class GateLoginResponse(val token: String, @SerialName("expires_at") val expiresAt: Long = 0, val username: String = "")
+
 @Serializable
 data class AppConfig(
     @SerialName("service_name") val serviceName: String = "",
@@ -257,3 +264,7 @@ data class ErrorBody(val error: ErrorDetail? = null)
 
 @Serializable
 data class ErrorDetail(val code: String = "error", val message: String = "")
+
+/** GET /gate/whoami: `enabled` is false when the server lets everyone in. */
+@Serializable
+data class GateWhoAmI(val enabled: Boolean = true)

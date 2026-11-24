@@ -6,6 +6,15 @@ import com.fakeco.securities.api.Person
 
 /** Screen changes; MainActivity implements it. */
 interface Navigator {
+    /**
+     * The demo access screen. [reason] is `no_token` (nothing stored) or `required` (the server answered
+     * `401 gate_required`); it is the `app.gate.reason` of the telemetry event.
+     */
+    fun showGate(reason: String)
+
+    /** The gate is passed (signed in, or switched off): the person's home when someone is signed in, else the person picker. */
+    fun gatePassed()
+
     fun showSignIn()
 
     /** The home screen of the person's role: customer dashboard or staff home. */

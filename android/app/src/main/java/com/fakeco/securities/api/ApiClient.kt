@@ -47,12 +47,22 @@ data class ChatResult(val response: ChatResponse, val clientSpan: SpanContext?, 
 class ApiClient(
     private val settings: AppSettings,
     private val session: SessionStore,
+    private val gate: GateStore,
     private val appVersion: String,
 ) {
     /** Called when a call with a token comes back 401 (sign in again). */
     @Volatile var onUnauthorized: () -> Unit = {}
 
+    /** Called when a call comes back `401 gate_required`: the demo gate wants a sign-in. The gate token is already dropped. */
+    @Volatile var onGateRequired: () -> Unit = {}
+
     private val client: OkHttpClient = OkHttpClient.Builder()
+        // The demo gate token goes on every call, next to (not instead of) the person's Authorization: Bearer.
+        // A header, not a cookie: a Secure cookie would not travel over the emulator's plain http.
+        .addInterceptor { chain ->
+            val token = gate.token
+            chain.proceed(if (token == null) chain.request() else chain.request().newBuilder().header(GATE_HEADER, token).build())
+        }
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
@@ -62,6 +72,27 @@ class ApiClient(
         .readTimeout(335, TimeUnit.SECONDS)
         .callTimeout(335, TimeUnit.SECONDS)
         .build()
+
+    // The demo gate, outside /api
+    suspend fun gateLogin(username: String, password: String): GateLoginResponse =
+        call("POST", "/login", ApiJson.encodeToString(GateLoginRequest(username, password)), client, null, GATE_ROOT)
+
+    /**
+     * Whether the server has the gate on (GET /gate/whoami answers `enabled` whether or not a token came with it),
+     * or null when that is not known. With the gate off, no sign-in is needed.
+     */
+    suspend fun gateEnabled(): Boolean? = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder().url("${settings.serverUrl}$GATE_ROOT/whoami").header("Accept", "application/json").build()
+            client.newCall(request).execute().use {
+                runCatching { ApiJson.decodeFromString<GateWhoAmI>(it.body.string()).enabled }.getOrNull()
+            }
+        } catch (e: IOException) {
+            null
+        } catch (e: IllegalArgumentException) {
+            null
+        }
+    }
 
     // 3.1 Session
     suspend fun config(): AppConfig = get("/config")
@@ -104,17 +135,25 @@ class ApiClient(
 
     private suspend inline fun <reified R> post(path: String, body: String): R = call("POST", path, body, client, null)
 
-    private suspend inline fun <reified R> call(method: String, path: String, body: String?, http: OkHttpClient, tag: ChatCallTag?): R {
-        val text = send(method, path, body, http, tag)
+    private suspend inline fun <reified R> call(
+        method: String,
+        path: String,
+        body: String?,
+        http: OkHttpClient,
+        tag: ChatCallTag?,
+        root: String = API_ROOT,
+    ): R {
+        val text = send(method, path, body, http, tag, root)
         return ApiJson.decodeFromString(text)
     }
 
-    /** Sends one request and returns the response body, or throws [ApiError]. */
-    private suspend fun send(method: String, path: String, body: String?, http: OkHttpClient, tag: ChatCallTag?): String =
+    /** Sends one request to <server>[root][path] and returns the response body, or throws [ApiError]. */
+    private suspend fun send(method: String, path: String, body: String?, http: OkHttpClient, tag: ChatCallTag?, root: String): String =
         withContext(Dispatchers.IO) {
-            val token = session.token
+            // The person's token belongs to /api only; the gate sign-in comes before any person.
+            val token = if (root == API_ROOT) session.token else null
             val request = Request.Builder()
-                .url("${settings.serverUrl}/api$path")
+                .url("${settings.serverUrl}$root$path")
                 .method(method, body?.toRequestBody(JSON))
                 .header("Accept", "application/json")
                 // The backend's app_hang_on_send fault looks at this (SPEC 3.5).
@@ -133,7 +172,12 @@ class ApiClient(
                 val text = it.body.string()
                 if (!it.isSuccessful) {
                     val detail = runCatching { ApiJson.decodeFromString<ErrorBody>(text).error }.getOrNull()
-                    if (it.code == 401 && token != null) onUnauthorized()
+                    if (it.code == 401 && detail?.code == GATE_REQUIRED) {
+                        gate.clear()
+                        onGateRequired()
+                    } else if (it.code == 401 && token != null) {
+                        onUnauthorized()
+                    }
                     throw ApiError(it.code, detail?.code ?: "error", detail?.message?.ifEmpty { null } ?: "${it.code} ${it.message}".trim())
                 }
                 text
@@ -148,6 +192,10 @@ class ApiClient(
     }
 
     private companion object {
+        const val API_ROOT = "/api"
+        const val GATE_ROOT = "/gate"
+        const val GATE_HEADER = "X-Gate-Token"
+        const val GATE_REQUIRED = "gate_required"
         val JSON = "application/json".toMediaType()
     }
 }

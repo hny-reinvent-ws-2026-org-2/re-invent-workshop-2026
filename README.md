@@ -128,7 +128,7 @@ send telemetry to the collector; the gate does not change that.
 
 ### Mobile apps: recommendations
 
-The Android and iOS apps are not changed yet, so against a gated web pod every `/api` call fails with `gate_required`. What we recommend, in order:
+The Android app does this (`android/README.md`, "Demo gate"). The iOS app is not changed yet, so against a gated web pod every `/api` call fails with `gate_required`. What we recommend, in order:
 
 1. **Two sign-ins, in this order.** First a "Demo access" screen (username and password) that calls `POST /gate/login`; then the existing person picker. Keep them apart: the gate says who may use the demo, the person says which role it plays.
 2. **Send the token in `X-Gate-Token`**, not in a cookie jar. It works the same over the Android emulator's plain `http://10.0.2.2:30080` (a `Secure` cookie would not) and needs one interceptor (OkHttp) or one `URLSession` request adapter (`ApiClient.swift`) next to the existing `Authorization: Bearer`.

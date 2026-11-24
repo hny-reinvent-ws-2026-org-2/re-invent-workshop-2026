@@ -32,6 +32,8 @@ kotlinx-serialization-json = "org.jetbrains.kotlinx:kotlinx-serialization-json:1
 kotlinx-coroutines-test = "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0"
 
 androidx-core-ktx = "androidx.core:core-ktx:1.19.1"
+# EncryptedSharedPreferences (Keystore-backed) for the demo gate token. Deprecated upstream with no replacement for this use; 1.1.0 is the last release.
+androidx-security-crypto = "androidx.security:security-crypto:1.1.0"
 androidx-activity-compose = "androidx.activity:activity-compose:1.13.0"
 androidx-fragment-compose = "androidx.fragment:fragment-compose:1.9.1"
 androidx-fragment-ktx = "androidx.fragment:fragment-ktx:1.9.1"
