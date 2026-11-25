@@ -15,6 +15,8 @@ FAULTS = {
     "load_sell_off": ("The load generator starts more conversations, mostly portfolio, rebalance and trades.", {"volume": 2.4, "flows": {"portfolio": 2.5, "rebalance": 3, "trades": 1.5}}, "loadgen"),
     "market_sell_off": ("Prices fall on every tick of market-data-service.", {"drift_pct": -0.4}, "market-data-service"),
     "load_rebalance_rush": ("The load generator starts more conversations, mostly portfolio and rebalance.", {"volume": 1.8, "flows": {"portfolio": 1.8, "rebalance": 3}}, "loadgen"),
+    "asset_valuation_rush": ("Customers, whales among them, ask for a valuation of every holding: the load generator starts this many extra valuation conversations a minute, on top of the usual mix.",
+                             {"per_minute": 2.5}, "loadgen"),
     "payday_burst": ("Payday: the load generator posts this many times the usual balance changes, so the one sweep worker falls behind.", {"factor": 60}, "loadgen"),
     "card_network_slow": ("The card network's program-limit check is this many times slower.", {"factor": 10}, "sweep-service"),
     "venue_slow": ("The trading venue answers this many times slower.", {"factor": 15}, "venue-gateway"),

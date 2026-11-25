@@ -35,7 +35,7 @@ class Fake:
         self.hang = lambda customer, version: False           # chat requests that never get an answer
         self.chat_5xx = 0                                     # the next N chat requests answer 500
         self.config = {"enabled": True, "conversations_per_minute": 30, "transactions_per_minute": 20, "auto_stories": False,
-                       "surge": {"volume": 1, "flows": {}, "balance_events_factor": 1}}
+                       "surge": {"volume": 1, "flows": {}, "balance_events_factor": 1, "valuation_per_minute": 0}}
         self.stats_posts, self.stats = [], {"conversations": 0, "turns": 0, "transactions": 0, "errors": 0}
         self.logins, self.chats, self.feedback, self.orders, self.transfers = [], [], [], [], []
         self.balance_calls, self.story_starts, self.run_posts = [], [], []
