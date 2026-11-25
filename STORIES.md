@@ -208,6 +208,13 @@ like a release and then another to roll it back; it does not say what changed. I
 `FAKECO_FAULT_ATTRIBUTES` stays `"off"`, so the span of the change does not carry the flag's name either. A database seeded before this flag
 needs the reset in "Start again with fresh data" (`README.md`).
 
+**The valuation rush (`asset_valuation_rush`).** A flag on **Fault flags** (it is not in any story; off by default) for the whale problem at volume. While it
+is on, the load generator starts `per_minute` more conversations a minute (2.5 by default; edit the params for 2 or 3 or more) that ask for a valuation of
+every holding. Normally there is at most one in 4 minutes. About 60 % come from a whale when one is free, so the runaway valuations (about 3 min, up to 3
+per pod that outlive their caller), the 499s and the token cost pile up. Wait a few seconds for the 3 s cache. Find it with
+`COUNT WHERE name = "loadgen chat turn" GROUP BY app.loadgen.flow`, and `SUM(gen_ai.usage.input_tokens) GROUP BY app.customer.id`. A database seeded before this flag needs
+the reset in "Start again with fresh data" (`README.md`).
+
 **One ticket, end to end.** Every trade, transfer and rebalance gets a ticket (`TKT-...`). Confirm one in the chat, then ask "Where is my
 transfer?". Query all datasets with `WHERE ticket.id = TKT-...`: the `publish` span in the Concierge's trace, the `process` traces of the worker (with
 their retries), the `ticket.set_state` spans, and the `check_ticket` call of the TicketSpecialist, which reports `ticket.state`, `queue.position` and

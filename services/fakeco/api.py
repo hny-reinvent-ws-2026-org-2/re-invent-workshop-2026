@@ -231,7 +231,7 @@ async def stop_story(name):
 
 async def surge():
     """What the faults in force ask of the load generator (SPEC 3.5)."""
-    out = {"volume": 1.0, "flows": {}, "balance_events_factor": 1.0}
+    out = {"volume": 1.0, "flows": {}, "balance_events_factor": 1.0, "valuation_per_minute": 0.0}
     for name in ("load_sell_off", "load_rebalance_rush"):
         p = await faults.get(name)
         if p is not None:
@@ -241,6 +241,9 @@ async def surge():
     p = await faults.get("payday_burst")
     if p is not None:
         out["balance_events_factor"] = float(p.get("factor", 1))
+    p = await faults.get("asset_valuation_rush")
+    if p is not None:
+        out["valuation_per_minute"] = float(p.get("per_minute", 2.5))
     return out
 
 
