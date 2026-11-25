@@ -74,7 +74,9 @@ scripts/set-honeycomb-keys.sh --clear                 # stop sending
   With the same key, `deploy-to-box.sh` makes a `deploy` marker (`deploy <git describe>`, from the apply to all pods ready), and every change on
   "Fault flags" makes a `config` marker titled only "configuration change", which does not name the flag. The fix flag `bulk_asset_positions`
   (`RELEASE_FLAGS` in `services/fakeco/stories.py`) makes a `deploy` marker with a random build id when it is turned on or off (or its time limit ends),
-  in place of the `config` marker, so it looks like a release and then a rollback.
+  in place of the `config` marker, so it looks like a release and then a rollback. The build id is also the new `service.version` of every service
+  (stored in the `settings` table, read every 3 s; `0.1.0` until the first change): each service's span exporter stamps it on the spans as they leave,
+  so `GROUP BY service.version` shows the change. Logs and the mobile apps keep their own versions.
   The stories named in `FAKECO_STORY_BUILD_MARKERS` (`k8s/config.yaml`, empty by default) make a `deploy` marker with a random build id when they
   start, which looks like a release and does not name the story. `FAKECO_FAULT_ATTRIBUTES` (`"off"` by default) puts `app.fault.name` and
   `app.fault.active` on the span of a fault flag change.

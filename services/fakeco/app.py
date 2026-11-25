@@ -60,6 +60,16 @@ class _CustomerContext:
             http.customer.reset(token)
 
 
+async def watch_version():
+    """Every process takes the service.version that the last release flag change stored (api.change_marker); none stored yet: the one in config."""
+    while True:
+        try:
+            telemetry.set_version(await db.fetchval("SELECT value #>> '{}' FROM settings WHERE key = 'service_version'", quiet=True) or config.VERSION)
+        except Exception:
+            log.exception("could not read the service version")
+        await asyncio.sleep(3)
+
+
 def create_app(workers=(), on_start=None, needs_db=True):
     """workers: callables that return a coroutine to run for the life of the process (queue workers, tickers)."""
     service = config.service_name()
@@ -71,7 +81,7 @@ def create_app(workers=(), on_start=None, needs_db=True):
             await db.open_pool()
         if on_start:
             await on_start()
-        tasks = [asyncio.create_task(w()) for w in workers]
+        tasks = [asyncio.create_task(w()) for w in [*workers, *([watch_version] if needs_db else [])]]
         log.info("%s started", service)
         yield
         for t in tasks:

@@ -8,11 +8,42 @@ from opentelemetry.sdk._logs import LoggerProvider, LoggingHandler
 from opentelemetry.sdk._logs.export import BatchLogRecordProcessor
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import BatchSpanProcessor
+from opentelemetry.sdk.trace.export import BatchSpanProcessor, SpanExporter
 
 from . import config
 
 _done = False
+_version = config.VERSION   # the service.version of everything that leaves this process from now on; a release flag change sets a new one (api.change_marker)
+
+
+def version():
+    return _version
+
+
+def set_version(v):
+    global _version
+    _version = v
+
+
+class VersionStamp(SpanExporter):
+    """Wraps the span exporter: a span leaves with the current service.version, not the one the process started with. A resource is fixed when the
+    process starts, so a flag change can only reach it here."""
+    def __init__(self, inner):
+        self.inner = inner
+
+    def export(self, spans):
+        stamped = {}
+        for s in spans:
+            r = s.resource
+            if r.attributes.get("service.version") != _version:
+                s._resource = stamped.setdefault(id(r), r.merge(Resource({"service.version": _version})))
+        return self.inner.export(spans)
+
+    def shutdown(self):
+        self.inner.shutdown()
+
+    def force_flush(self, timeout_millis=30000):
+        return self.inner.force_flush(timeout_millis)
 
 
 def exporting():
@@ -45,7 +76,7 @@ def init(service):
     tp = TracerProvider(resource=resource(service))
     if exporting():
         from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
-        tp.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(), schedule_delay_millis=2000))
+        tp.add_span_processor(BatchSpanProcessor(VersionStamp(OTLPSpanExporter()), schedule_delay_millis=2000))
     trace.set_tracer_provider(tp)
     lp = logger_provider(service)
     set_logger_provider(lp)

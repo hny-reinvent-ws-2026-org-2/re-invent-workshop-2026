@@ -26,7 +26,7 @@ Base path `/api`. Through the public web pod, every call also needs the demo gat
 
 ### 3.1 Session
 
-- `GET /api/config` → `{"service_name": "concierge-web", "version": "0.1.0", "otlp_path": "/otlp", "environment": "demo", "honeycomb_trace_url": null}`. `honeycomb_trace_url` is null or a template with `{trace_id}`; when set, show a "View trace" link next to every assistant message.
+- `GET /api/config` → `{"service_name": "concierge-web", "version": "0.1.0", "otlp_path": "/otlp", "environment": "demo", "honeycomb_trace_url": null}`. `version` is `0.1.0` until a release flag changes, then its build id. `honeycomb_trace_url` is null or a template with `{trace_id}`; when set, show a "View trace" link next to every assistant message.
 - `GET /api/personas` → `{"customers": [Person], "staff": [Person]}`; `Person` is `{"id": "CUS-0001", "role": "customer", "name": "Dana Ruiz", "email": "dana.ruiz@example.com", "note": "12 holdings"}`. `customers` holds all 60. Whales have a `note` that begins with "Whale".
 - `POST /api/login` `{"user_id": "CUS-0001"}` → `{"token": "…", "user": Person}`.
 - `GET /api/me` → `Person` plus, for a customer, `"account_id": "ACC-0001"`.

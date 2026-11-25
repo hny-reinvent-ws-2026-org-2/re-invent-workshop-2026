@@ -274,9 +274,13 @@ async def health():
 
 
 async def change_marker(flag, at):
-    """The Honeycomb marker of a flag change, on or off: a release flag looks like a release ("deploy <build id>"), any other like a configuration change."""
+    """The Honeycomb marker of a flag change, on or off: a release flag looks like a release ("deploy <build id>"), any other like a configuration change.
+    A release flag also makes the build id the service.version of every service (they read it from the settings table, see app.watch_version)."""
     if flag in RELEASE_FLAGS:
-        await honeycomb.marker(f"deploy {secrets.token_hex(4)[:7]}", "deploy", at)
+        build = secrets.token_hex(4)[:7]
+        await db.execute("INSERT INTO settings VALUES ('service_version', %s) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", db.J(build), quiet=True)
+        telemetry.set_version(build)
+        await honeycomb.marker(f"deploy {build}", "deploy", at)
     else:
         await honeycomb.marker("configuration change", "config", at)
 
@@ -319,7 +323,7 @@ def build():
 
     @app.get("/api/config")
     async def get_config():
-        return {"service_name": "concierge-web", "version": config.VERSION, "otlp_path": "/otlp", "environment": config.environment(), "honeycomb_trace_url": await honeycomb.trace_url()}
+        return {"service_name": "concierge-web", "version": telemetry.version(), "otlp_path": "/otlp", "environment": config.environment(), "honeycomb_trace_url": await honeycomb.trace_url()}
 
     @app.get("/api/personas")
     async def personas():

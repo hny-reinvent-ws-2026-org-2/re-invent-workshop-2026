@@ -7,7 +7,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from fakeco import api, config, faults, honeycomb, telemetry
+from fakeco import api, config, db, faults, honeycomb, telemetry
 from fakeco.agents import loop, tools
 from fakeco.agents.loop import ToolResult
 from fakeco.model import jd
@@ -71,9 +71,33 @@ def test_flag_changes_make_markers_that_name_nothing(monkeypatch, flag, title):
     async def marker(message, kind, start, end=None):
         made.append((message, kind))
     monkeypatch.setattr(honeycomb, "marker", marker)
+    stored, was = [], telemetry.version()
+
+    async def execute(sql, *args, **kw):
+        stored.append(args[0].obj)
+    monkeypatch.setattr(db, "execute", execute)
+    monkeypatch.setattr(telemetry, "_version", was)   # restored when the test ends
     for _ in range(2):   # on, then off
         asyncio.run(api.change_marker(flag, 0))
     assert len(made) == 2 and all(re.fullmatch(title, m) for m, _ in made)
     assert {k for _, k in made} == {"deploy" if flag == "bulk_asset_positions" else "config"}
     if flag == "bulk_asset_positions":
         assert made[0][0] != made[1][0]   # each release has its own build id
+        # the build id is the new service.version: stored for the other services, and set in this one
+        assert [f"deploy {v}" for v in stored] == [m for m, _ in made] and telemetry.version() == stored[-1]
+    else:
+        assert stored == [] and telemetry.version() == was
+
+
+def test_spans_leave_with_the_current_service_version(monkeypatch):
+    inner = InMemorySpanExporter()
+    tp = TracerProvider(resource=telemetry.resource("svc"))
+    tp.add_span_processor(SimpleSpanProcessor(telemetry.VersionStamp(inner)))
+    monkeypatch.setattr(telemetry, "_version", config.VERSION)
+    for v in (config.VERSION, "9c41ab0", "e07f3d2"):
+        telemetry.set_version(v)
+        with tp.get_tracer("t").start_as_current_span("x"):
+            pass
+    out = inner.get_finished_spans()
+    assert [s.resource.attributes["service.version"] for s in out] == [config.VERSION, "9c41ab0", "e07f3d2"]
+    assert {s.resource.attributes["service.name"] for s in out} == {"svc"}   # the rest of the resource stays

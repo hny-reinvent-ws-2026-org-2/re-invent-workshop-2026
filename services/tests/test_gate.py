@@ -67,7 +67,8 @@ def test_token_from_sign_in_passes_in_cookie_or_header(start):
     status, headers, _ = call(base, "/_verify", headers={"X-Gate-Token": data["token"]})
     assert status == 204 and headers["X-Gate-User"] == "alice"
     assert call(base, "/_verify", headers={"Cookie": f"other=1; fakeco_gate={data['token']}"})[0] == 204
-    assert call(base, "/_verify", headers={"X-Gate-Token": data["token"][:-1] + "0"})[0] == 401   # a changed signature
+    changed = data["token"][:-1] + ("1" if data["token"][-1] == "0" else "0")   # always a different last character of the signature
+    assert call(base, "/_verify", headers={"X-Gate-Token": changed})[0] == 401
 
 
 def test_wrong_password_and_unknown_user_fail_the_same_way(start):
