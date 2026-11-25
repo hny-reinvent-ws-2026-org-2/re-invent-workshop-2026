@@ -960,6 +960,22 @@ tr.clickable:hover td {
 .chat-toolbar .conv-title {
   flex: 1;
 }
+.chat-idbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  min-width: 0;
+}
+.chat-idbar code {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  user-select: all;
+}
 .chat-scroll {
   flex: 1;
   overflow-y: auto;
