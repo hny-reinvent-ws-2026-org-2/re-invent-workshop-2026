@@ -45,7 +45,7 @@ Sign-in is the page at `/signin` (the "Switch person" button in the header goes 
 | Operations | `/ops` services and queues (message lists, dead-letter replay), `/ops/stories`, `/ops/faults`, `/ops/loadgen`, `/ops/runs` (settlement, sweep, pricing, payroll deposits), `/ops/tickets` |
 | Compliance | `/compliance` held transfers (approve, reject), `/compliance/restricted` |
 
-Lists on the operations, compliance and support pages refresh every 5 s. The customer ticket list refreshes every 5 s while a ticket is not in a final state (`completed`, `failed`, `dead_lettered`). An open chat polls its conversation every 5 s for support replies.
+Lists on the operations, compliance and support pages refresh every 5 s. The customer ticket list refreshes every 5 s while a ticket is not in a final state (`completed`, `failed`, `dead_lettered`). An open chat polls its conversation every 5 s for support replies. The open chat shows its conversation ID (the `gen_ai.conversation.id` of the agent spans) above the messages, with a Copy button.
 
 ## Telemetry
 

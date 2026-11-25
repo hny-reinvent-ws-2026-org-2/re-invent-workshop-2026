@@ -47,6 +47,7 @@ export default function Chat() {
   const [view, setView] = useState<"list" | "chat">("chat");
   const [draft, setDraft] = useState("");
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const waiting = phase.kind === "waiting";
@@ -191,6 +192,23 @@ export default function Chat() {
             <span className="conv-title">{title}</span>
             <button className="btn btn-sm" onClick={() => void open(null)}>New</button>
           </div>
+          {convId && (
+            <div className="chat-idbar">
+              <span className="muted small">Conversation ID</span>
+              <code data-testid="conversation-id">{convId}</code>
+              <button
+                className="btn btn-sm"
+                onClick={() => {
+                  void navigator.clipboard?.writeText(convId).then(() => {
+                    setCopied(true);
+                    setTimeout(() => setCopied(false), 1500);
+                  }, () => {});
+                }}
+              >
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
+          )}
           <div className="chat-scroll" ref={scroller} aria-live="off">
             {loadError && <ErrorBox error={loadError} />}
             {empty && (
