@@ -10,7 +10,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from fakeco import config
 from fakeco.loadgen.api import app_version
-from fakeco.loadgen.conversation import START_FLOWS, Behavior, pick_flow
+from fakeco.loadgen.conversation import START_FLOWS, STARTER_CHIPS, VALUATION_ASKS, Behavior, pick_flow
 from fakeco.loadgen.runner import LoadGen, Settings
 from fakeco.loadgen.util import Clock
 from fake_api import STORIES, Fake, FakeTransport
@@ -190,6 +190,23 @@ def test_the_surge_volume_multiplies_the_conversation_rate():
     low, high = conversations(1), conversations(5)
     assert 35 < low < 90, low           # 6 a minute for 10 minutes
     assert high > 2.5 * low, (low, high)
+
+
+def test_the_valuation_rush_starts_valuation_conversations_beyond_the_usual_gap():
+    def valuations(per_minute):
+        fake = fake_with(conversations_per_minute=0, transactions_per_minute=0)
+        fake.config["surge"] = {"volume": 1, "flows": {}, "balance_events_factor": 1, "valuation_per_minute": per_minute}
+
+        async def go():
+            async with running(fake, speed=120) as lg:
+                t0 = lg.clock.now()
+                await until(lambda: lg.clock.now() - t0 > 600, "10 minutes")
+                return [c["customer"] for c in fake.chats if c["text"] in VALUATION_ASKS or c["text"] in STARTER_CHIPS[-1:]]
+        return scenario(go())
+    assert valuations(0) == []                    # no rush, and the conversations setting is 0: nothing starts
+    asked = valuations(3)
+    assert 18 < len(asked) < 45, len(asked)       # 3 a minute for 10 minutes; the usual gap would allow 3
+    assert len(set(asked)) > 3 and {"CUS-0058", "CUS-0059", "CUS-0060"} & set(asked)   # whales and other customers
 
 
 def test_disabled_stops_new_work_and_enabling_starts_it():

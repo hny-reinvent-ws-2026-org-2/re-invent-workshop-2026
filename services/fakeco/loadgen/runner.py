@@ -19,7 +19,7 @@ RUN_EVERY_S = 600
 RUN_KINDS = ("settlement", "sweep", "pricing")
 VALUATION_GAP_S = 240   # at most one valuation conversation per this long: a whale's runaway takes about 3 min and goes on after a customer gives up
 DEFAULT_SETTINGS = {"enabled": False, "conversations_per_minute": 0, "transactions_per_minute": 0, "auto_stories": False,
-                    "surge": {"volume": 1, "flows": {}, "balance_events_factor": 1}}
+                    "surge": {"volume": 1, "flows": {}, "balance_events_factor": 1, "valuation_per_minute": 0}}
 
 
 @dataclass
@@ -41,7 +41,7 @@ class LoadGen:
         self.clock, self.behavior = clock or Clock(), behavior or Behavior()
         self.rng = random.Random(seed)
         # one random source per job, so that with a seed each job draws the same numbers whatever the other jobs do
-        self.rngs = {n: random.Random(self.rng.getrandbits(64)) for n in ("conversations", "transactions", "balance", "stories", "runs")}
+        self.rngs = {n: random.Random(self.rng.getrandbits(64)) for n in ("conversations", "transactions", "balance", "stories", "runs", "valuations")}
         self.max_concurrent = max_concurrent
         self.counters, self.reported = Counters(), Counters()
         self.api = Api(client, self.counters)
@@ -72,6 +72,10 @@ class LoadGen:
         """Events per second for a per-minute setting, 0 when the load generator is switched off."""
         return max(0.0, num(self.settings.get(key), 0.0)) * volume / 60 if self.enabled else 0.0
 
+    def valuation_rate(self):
+        """Extra valuation conversations per second while the fault asset_valuation_rush is on (the surge says how many a minute)."""
+        return max(0.0, num(self.surge().get("valuation_per_minute"), 0.0)) / 60 if self.enabled else 0.0
+
     async def poll_settings(self):
         r = await self.api.call(OPS_USER, "GET", "/api/ops/loadgen", count_errors=False)
         if r.ok and isinstance(r.data, dict):
@@ -95,13 +99,14 @@ class LoadGen:
         self.tasks.add(task)
         task.add_done_callback(self.tasks.discard)
 
-    def start_conversation(self):
+    def start_conversation(self, rush=False):
+        """rush: a valuation conversation of the asset_valuation_rush fault, which is not held back by VALUATION_GAP_S."""
         if self.conversations_running >= self.max_concurrent:
             self.skipped += 1
             return
-        rng = self.rngs["conversations"]
-        flow = pick_flow(rng, self.surge())
-        if flow == "valuation":
+        rng = self.rngs["valuations" if rush else "conversations"]
+        flow = "valuation" if rush else pick_flow(rng, self.surge())
+        if flow == "valuation" and not rush:
             if self.clock.now() - self.valuation_at < VALUATION_GAP_S:   # too soon after the last one: another flow instead
                 flow = pick_flow(rng, self.surge(), skip=("valuation",))
             else:
@@ -241,6 +246,7 @@ class LoadGen:
                  "stories": self.story_loop, "runs": self.run_loop,
                  "conversation arrivals": lambda: self.arrivals(
                      self.rngs["conversations"], lambda: self.rate("conversations_per_minute", max(0.0, num(self.surge().get("volume"), 1.0))), self.start_conversation),
+                 "valuation arrivals": lambda: self.arrivals(self.rngs["valuations"], self.valuation_rate, lambda: self.start_conversation(rush=True)),
                  "transaction arrivals": lambda: self.arrivals(self.rngs["transactions"], lambda: self.rate("transactions_per_minute"), self.start_transaction)}
         tasks = [asyncio.create_task(self.forever(name, step)) for name, step in loops.items()]
         try:
