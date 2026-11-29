@@ -1,0 +1,6 @@
+#!/bin/bash
+# Setup of the first challenge, on the host "vm": this student's own copy. The runtime parameters of the invite or the embed
+# (HONEYCOMB_API_KEY, optionally HONEYCOMB_CONFIGURATION_KEY) are in the environment of this script and nowhere else, so the key goes
+# into the cluster here and not into a file. The services start sending to the student's Honeycomb team before the challenge opens.
+set -euo pipefail
+/opt/fakeco/instruqt-vm/install.sh apply

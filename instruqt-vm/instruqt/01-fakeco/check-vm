@@ -1,0 +1,8 @@
+#!/bin/bash
+# The student can go on when every service runs and the collector holds a key that Honeycomb accepted.
+set -euo pipefail
+export KUBECONFIG=/etc/rancher/k3s/k3s.yaml
+[ "$(kubectl -n fakeco get secret honeycomb -o jsonpath='{.data.COLLECTOR_CONFIG}' | base64 -d)" = honeycomb ] \
+  || fail-message "No Honeycomb key yet. Run: /opt/fakeco/instruqt-vm/install.sh keys"
+kubectl -n fakeco get deploy --no-headers | awk '{split($2, a, "/"); if (a[1] != a[2]) bad=1} END {exit bad}' \
+  || fail-message "Some services are not ready yet. Run: kubectl -n fakeco get pods"
