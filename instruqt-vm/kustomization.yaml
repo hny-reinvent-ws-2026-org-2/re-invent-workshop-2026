@@ -1,0 +1,52 @@
+# The demo on one VM, for Instruqt: the manifests of ../k8s without the class fan-out, so that the collector sends only to the one
+# Honeycomb team whose key is in the Secret `honeycomb` (made by install.sh from the student's key). Apply with `instruqt-vm/install.sh apply`
+# or `kubectl apply -k instruqt-vm`. Nothing in ../k8s is changed; this overlay only deletes and replaces.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: fakeco
+resources:
+  - ../k8s
+
+# The collector's configuration is the file collector/honeycomb.yaml. The collector reads it when it starts and nothing restarts it by
+# itself: install.sh apply does, when the ConfigMap changed.
+configMapGenerator:
+  - name: otel-collector
+    behavior: merge
+    files:
+      - honeycomb.yaml=collector/honeycomb.yaml
+
+patches:
+  # no class fan-out: nothing to copy to, nothing to watch
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: otel-fanout}
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Service
+      metadata: {name: otel-fanout}
+  - patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: otel-fanout}
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata: {name: fanout-watch}
+  # the dogfood variant of the collector configuration still sends to otel-fanout, and this VM never sends to Dogfood
+  - target: {kind: ConfigMap, name: otel-collector}
+    patch: |-
+      - op: remove
+        path: /data/honeycomb-dogfood.yaml
+  # The gate keeps strangers out of the shared Box. Here the VM belongs to one student and Instruqt's service tab only forwards that student.
+  # To turn it on: scripts/gate-users.sh add NAME, then scripts/gate-users.sh on (see README.md).
+  - patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata: {name: fakeco}
+      data:
+        FAKECO_GATE_ENABLED: "off"

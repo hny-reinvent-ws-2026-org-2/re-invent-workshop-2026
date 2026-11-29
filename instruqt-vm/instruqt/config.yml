@@ -1,0 +1,11 @@
+# A sample sandbox for an Instruqt track: one VM per student. Copy this folder's files into your track (README.md, "Instruqt").
+# Not run against Instruqt yet: check the image, the machine type and the Arm support of your team first.
+version: "3"
+virtualmachines:
+  - name: vm
+    # Ubuntu 26.04 (resolute) arm64. Best a custom image on which `instruqt-vm/install.sh prepare` has run (README.md, "Faster start").
+    image: YOUR_GCP_PROJECT/fakeco-ubuntu-resolute-arm64
+    machine_type: t2a-standard-4   # 4 vCPU, 16 GB, Arm. The demo needs 4 vCPU and 8 GB with the browsers, 2 vCPU and 4 GB with BROWSER_LOADGEN=off
+    shell: /bin/bash
+secrets:
+  - name: GITHUB_TOKEN   # read access to honeycombio/re-invent-workshop-2026 (the repository is internal)

@@ -1,0 +1,20 @@
+#!/bin/bash
+# Track setup, on the host "vm": the part that is the same for every student. Runs before the student arrives (hot start pools run it
+# early), so it can take a while. It does not use the student's key: runtime parameters do not exist yet in a hot start.
+set -euo pipefail
+
+# Instruqt's own bootstrap of the VM must finish first (the usual pattern; do not wait forever)
+for _ in $(seq 150); do [ -f /opt/instruqt/bootstrap/host-bootstrap-completed ] && break; sleep 2; done
+
+REPO=honeycombio/re-invent-workshop-2026
+REF=spike/instruqt-standalone-vm   # a branch or tag of the repository
+DIR=/opt/fakeco
+
+if [ ! -d "$DIR/.git" ]; then   # not there already when the image was made with the repository in it
+  apt-get update -qq && apt-get install -y -qq git >/dev/null
+  git clone --quiet --depth 1 --branch "$REF" "https://x-access-token:${GITHUB_TOKEN}@github.com/$REPO" "$DIR"
+  git -C "$DIR" remote set-url origin "https://github.com/$REPO"   # the token must not stay in .git/config
+fi
+
+# k3s, Docker, and the images built from the code in $DIR; skipped for what the image has already
+BROWSER_LOADGEN=${BROWSER_LOADGEN:-on} "$DIR/instruqt-vm/install.sh" prepare
