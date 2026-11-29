@@ -49,6 +49,8 @@ scripts/deploy-to-box.sh [namespace/box]         # default honeycomb/aws-reinven
 Python services take about 4 minutes to start. For another cluster: push the three images to a registry, change the image names in
 `scripts/render_services.py`, `k8s/jobs.yaml` and `k8s/web.yaml`, and run `kubectl apply -k k8s`.
 
+To look at the cluster from an orb, run `k9s` (installed by `.agents/setup`). `.agents/resume` runs `scripts/box-kubeconfig.sh`, which writes `~/.kube/config` (context `fakeco-box`, namespace `fakeco`) and starts `scripts/box-k8s-proxy.py`, an orb service that sends each API call through `amp boxes exec` because the Box's port 6443 is not reachable from an orb. Views refresh every few seconds; shell, attach and port-forward do not work.
+
 The web Service is a NodePort on 30080. On `honeycomb/aws-reinvent-2026-workshop-box` the Box deployment `reinvent-workshop` forwards its public URL, `https://reinvent-workshop--honeycomb.onamp.dev`, to that port.
 
 ## Honeycomb keys

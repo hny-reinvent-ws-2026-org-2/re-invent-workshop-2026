@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prepares a fresh Amp orb: system packages, the Python services' venv (with pytest), the web app's and the browser
-# load generator's npm packages, the Android SDK with Gradle's caches, and the Android e2e stack's tools.
+# load generator's npm packages, k9s, the Android SDK with Gradle's caches, and the Android e2e stack's tools.
 # Idempotent: a warm orb (stale snapshot) skips what is already there.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -42,7 +42,13 @@ android_sdk() {
   (cd android && ./gradlew --no-daemon --quiet :app:dependencies >/dev/null)
 }
 
+k9s_install() {  # same version as on the Box
+  command -v k9s >/dev/null && return
+  curl -fsSL https://github.com/derailed/k9s/releases/download/v0.51.0/k9s_Linux_amd64.tar.gz | sudo tar xz -C /usr/local/bin k9s
+}
+
 step "apt packages" apt_packages
+step "k9s" k9s_install
 step "python venv" python_env
 step "web npm ci" npm_deps web
 step "browser-loadgen npm ci" npm_deps browser-loadgen
