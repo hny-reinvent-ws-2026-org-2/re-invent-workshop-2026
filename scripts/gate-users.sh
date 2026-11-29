@@ -9,14 +9,15 @@
 #   scripts/gate-users.sh remove alice            (alice is signed out)
 #   scripts/gate-users.sh off | on                the gate lets everyone in | asks again (sets FAKECO_GATE_ENABLED, restarts the web pod)
 #
-# Where it runs: by default on the Box (`amp boxes exec honeycomb/aws-reinvent-2026-workshop-box`, set GATE_BOX or FAKECO_BOX for another one).
+# Where it runs: on the Box chosen with scripts/use-box.sh (`amp boxes exec`), or GATE_BOX=workshop|class-2|namespace/box for one command.
 # With KUBECTL set (for example KUBECTL=kubectl, or "sudo k3s kubectl" on the Box itself) it talks to that cluster directly instead.
 # The hashing runs here, with python3 and nothing else; only hashes go to the cluster.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 NS=fakeco
 SECRET=web-gate
-BOX=${GATE_BOX:-${FAKECO_BOX:-honeycomb/aws-reinvent-2026-workshop-box}}
+. scripts/box-env.sh
+if [ -z "${KUBECTL:-}" ]; then resolve_box "${GATE_BOX:-}"; fi
 
 k() {   # k KUBECTL-ARGS...: kubectl in the namespace, on the Box or where KUBECTL says
   if [ -n "${KUBECTL:-}" ]; then $KUBECTL -n $NS "$@"; else amp boxes exec "$BOX" "sudo k3s kubectl -n $NS $(printf '%q ' "$@")"; fi

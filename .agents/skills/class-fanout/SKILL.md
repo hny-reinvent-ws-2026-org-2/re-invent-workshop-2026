@@ -10,7 +10,7 @@ README section "Send a copy to a class" describes the parts: `otel-fanout` and `
 
 ## Rules
 
-- Which Box: every script uses `$FAKECO_BOX`, else the workshop Box. For the second class's Box (README, "A second Box") export `FAKECO_BOX=honeycomb/aws-reinvent-2026-class-2-box` first, and say which Box you act on in every report. The two Boxes share nothing; their teams and keys must never be mixed.
+- Which Box: scripts act on the Box chosen with `scripts/use-box.sh` (`workshop` or `class-2`; README, "A second Box") and print `Box: ...` first; with none chosen they stop. Ask the owner which class when it is not clear, check `scripts/use-box.sh` before the first command, and name the Box in every report. The two Boxes share nothing; their teams and keys must never be mixed.
 
 - Every command except `status` changes the Box, and `keys` writes a Secret: run `keys`, `on`, `off` and `remove` only on the owner's word
   for that action (AGENTS.md). `status` is read-only and needs no approval.
@@ -20,7 +20,7 @@ README section "Send a copy to a class" describes the parts: `otel-fanout` and `
 
 ## 1. Check that the code is deployed
 
-`amp boxes exec ${FAKECO_BOX:-honeycomb/aws-reinvent-2026-workshop-box} "sudo k3s kubectl -n fakeco get deploy otel-fanout fanout-watch"`. When they are
+`amp boxes exec $(scripts/use-box.sh | sed -n "s/^Box: //p") "sudo k3s kubectl -n fakeco get deploy otel-fanout fanout-watch"`. When they are
 missing, the fan-out code is not on the Box yet: it needs the PR merged and `scripts/deploy-to-box.sh` (AGENTS.md, "Deploying to the Box").
 
 ## 2. Load the keys

@@ -42,7 +42,8 @@ TODO: set up a prod system so we can deploy repeatedly in dev then move to prod.
 
 ```sh
 DOCKER="sudo docker" scripts/build-images.sh     # builds the three images into .build/
-scripts/deploy-to-box.sh [namespace/box]         # default honeycomb/aws-reinvent-2026-workshop-box; --no-images applies only the manifests
+scripts/use-box.sh workshop                      # once: the Box every script below acts on (README, "A second Box")
+scripts/deploy-to-box.sh                         # --no-images applies only the manifests
 ```
 
 `deploy-to-box.sh` copies the images to the Box, imports them into k3s, applies `k8s/` and waits for the pods. On a 2-vCPU Box the 22
@@ -56,28 +57,32 @@ The web Service is a NodePort on 30080. On `honeycomb/aws-reinvent-2026-workshop
 ### A second Box (a separate class)
 
 A class that must not share telemetry with another gets its own Box: its own cluster, its own Honeycomb keys, its own fan-out teams. Nothing is shared
-with the first Box. Every script takes the Box from `FAKECO_BOX` (or an argument), so for the second Box:
+with the first Box. You choose the Box once, and every script then acts on it and prints `Box: ...` as its first line. There is no default Box:
+with none chosen a script stops.
 
 ```sh
-export FAKECO_BOX=honeycomb/aws-reinvent-2026-class-2-box       # every script below, and fanout.sh, gate-users.sh and box-kubeconfig.sh, now use this Box
-# 1. one Honeycomb environment, no Dogfood copy (the script refuses FAKECO_DOGFOOD_*); makes the namespace; the deploy leaves the Secret alone
-FAKECO_HONEYCOMB_INGEST_KEY=...  FAKECO_HONEYCOMB_CONFIGURATION_KEY=...  scripts/set-keys-on-box.sh
-# 2. the code: this checkout, or another repository with the same layout (a fork), optionally at a branch or tag after a '#'
-export FAKECO_SOURCE_REPO=https://github.com/<org>/<class-2-repo>#main      # leave unset to use this checkout
+scripts/use-box.sh class-2 --source-repo https://github.com/<org>/<class-2-repo>#main   # '#main' is a branch or tag; leave --source-repo out to use this checkout
+scripts/use-box.sh                                  # shows the choice; `scripts/use-box.sh workshop` goes back to the first class's Box
+scripts/set-keys-on-box.sh                          # asks for the ingest key (and the optional configuration key) at a hidden prompt; one Honeycomb environment, no Dogfood copy
 DOCKER="sudo docker" scripts/build-images.sh
 scripts/deploy-to-box.sh
 scripts/gate-users.sh add <name>
+scripts/fanout.sh keys teams.csv                    # the class fan-out, as in "Send a copy to a class"
 ```
 
-- Where the shell already has `FAKECO_*` variables of another class (an orb for the first Box does), the scripts would use them: unset them first (`unset ${!FAKECO_@}`), then export the new class's.
+`workshop` is `honeycomb/aws-reinvent-2026-workshop-box` and `class-2` is `honeycomb/aws-reinvent-2026-class-2-box`; any `namespace/box` works too. The choice
+is the file `.fakeco-target` in your checkout (not in git), so it belongs to one checkout: another orb or clone starts with no choice. A Box on a
+command line wins over it for that one command (`scripts/fanout.sh --box workshop status`, `scripts/deploy-to-box.sh class-2`). The keys of the other class
+that may sit in your shell's `FAKECO_*` variables are never read by `set-keys-on-box.sh`.
+
 - The Box has k3s (v1.36.5, Traefik and servicelb off, the kubelet eviction settings of the first Box in `/etc/rancher/k3s/config.yaml`) and the
-  Box deployment `class-2` (`box-proxy/`: a TCP forwarder from the public URL to the `web` NodePort 30080). Redeploy the forwarder from `box-proxy/`
-  only when it changes: `cd box-proxy && amp boxes deploy --on honeycomb/aws-reinvent-2026-class-2-box --name class-2`.
-- `--source-repo` / `FAKECO_SOURCE_REPO` (`scripts/fetch-source.sh`) takes `services/`, `web/`, `browser-loadgen/` and `k8s/` from that repository; it must have this
-  layout. The scripts (deploy, keys, fan-out, gate) always come from this checkout. Use the same value for `build-images.sh` and `deploy-to-box.sh`;
-  the deploy refuses images that were built from another source.
-- The class fan-out (`.agents/skills/class-fanout`) works on the second Box unchanged: `FAKECO_BOX=... scripts/fanout.sh keys teams.csv`. Its `otel-fanout`
-  and `fanout-watch` come with `k8s/`. `fanout-watch` sends its gauges to the Box's own environment, so each class watches only its own teams.
+  Box deployment `class-2` (`box-proxy/`: a TCP forwarder from the public URL to the `web` NodePort 30080; it answers 503 while the demo is not running).
+  Redeploy the forwarder only when it changes: `cd box-proxy && amp boxes deploy class-2`.
+- `--source-repo` (`scripts/fetch-source.sh`) takes `services/`, `web/`, `browser-loadgen/` and `k8s/` from that repository; it must have this layout.
+  The scripts (deploy, keys, fan-out, gate) always come from this checkout. `build-images.sh` and `deploy-to-box.sh` use the choice of `use-box.sh`,
+  and the deploy refuses images that were built from another source.
+- The class fan-out (`.agents/skills/class-fanout`) works on the second Box unchanged. Its `otel-fanout` and `fanout-watch` come with `k8s/`;
+  `fanout-watch` sends its gauges to the Box's own environment, so each class watches only its own teams.
 - A Box that is not needed is stopped (`manage_amp` topic `boxes`, operation `stop`); its disk and the cluster are kept, and the pods come back on start.
 
 ## Honeycomb keys
