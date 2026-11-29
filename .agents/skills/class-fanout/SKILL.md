@@ -10,6 +10,8 @@ README section "Send a copy to a class" describes the parts: `otel-fanout` and `
 
 ## Rules
 
+- Which Box: every script uses `$FAKECO_BOX`, else the workshop Box. For the second class's Box (README, "A second Box") export `FAKECO_BOX=honeycomb/aws-reinvent-2026-class-2-box` first, and say which Box you act on in every report. The two Boxes share nothing; their teams and keys must never be mixed.
+
 - Every command except `status` changes the Box, and `keys` writes a Secret: run `keys`, `on`, `off` and `remove` only on the owner's word
   for that action (AGENTS.md). `status` is read-only and needs no approval.
 - Keys never appear in output, files in the repository, `.amp/in/orb-backup/`, artifacts or messages. Keep the CSV in `~/fanout-private/`
@@ -18,7 +20,7 @@ README section "Send a copy to a class" describes the parts: `otel-fanout` and `
 
 ## 1. Check that the code is deployed
 
-`amp boxes exec honeycomb/aws-reinvent-2026-workshop-box "sudo k3s kubectl -n fakeco get deploy otel-fanout fanout-watch"`. When they are
+`amp boxes exec ${FAKECO_BOX:-honeycomb/aws-reinvent-2026-workshop-box} "sudo k3s kubectl -n fakeco get deploy otel-fanout fanout-watch"`. When they are
 missing, the fan-out code is not on the Box yet: it needs the PR merged and `scripts/deploy-to-box.sh` (AGENTS.md, "Deploying to the Box").
 
 ## 2. Load the keys
@@ -43,7 +45,7 @@ missing, the fan-out code is not on the Box yet: it needs the PR merged and `scr
 ## 4. Alerts
 
 `fanout-watch` sends gauges every 5 minutes (`fanout.team.*`, `service.name=fanout-watch`) to `fakeco-metrics` of the main environment
-(`reinvent-team-agent-ws`, team `ca`), and the main collector already sends the pods' Kubernetes state there. Create these triggers on
+(of the Box's own Honeycomb environment: `reinvent-team-agent-ws`, team `ca` for the workshop Box), and the main collector already sends the pods' Kubernetes state there. Create these triggers on
 `fakeco-metrics` with the owner's OK, sending to the Slack channel they name (Honeycomb MCP `create_recipient` / `create_trigger`):
 
 | Trigger | Query (dataset fakeco-metrics) | Range, frequency | Fires when |

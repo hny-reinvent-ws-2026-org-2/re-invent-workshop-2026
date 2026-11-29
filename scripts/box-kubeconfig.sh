@@ -2,15 +2,15 @@
 # Points kubectl and k9s in this orb at the k3s cluster on the Amp Box:  scripts/box-kubeconfig.sh [namespace/box]
 # The Box's API port is not reachable from an orb, so this starts scripts/box-k8s-proxy.py as an orb service
 # (`amp orb service logs box-k8s-proxy`) and writes ~/.kube/config with a context `fakeco-box` that uses it.
-# The kubeconfig has no credentials. Idempotent.
+# The kubeconfig has no credentials. Idempotent. One Box at a time: a Box on the command line (or FAKECO_BOX) replaces the proxy of another Box.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-BOX="${1:-honeycomb/aws-reinvent-2026-workshop-box}"
+BOX="${1:-${FAKECO_BOX:-honeycomb/aws-reinvent-2026-workshop-box}}"
 PORT=16443
 CONFIG="${KUBECONFIG:-$HOME/.kube/config}"
 
-if ! curl -s -m 2 -o /dev/null "http://127.0.0.1:$PORT/version"; then
+if [ -n "${1:-}${FAKECO_BOX:-}" ] || ! curl -s -m 2 -o /dev/null "http://127.0.0.1:$PORT/version"; then
   amp orb service stop box-k8s-proxy >/dev/null 2>&1 || true
   amp orb service start box-k8s-proxy --command "$PWD/scripts/box-k8s-proxy.py --port $PORT --box $BOX"
 fi

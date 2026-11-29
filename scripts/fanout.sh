@@ -5,10 +5,10 @@
 #   scripts/fanout.sh [--box namespace/box] on|off [ID ...]
 #   scripts/fanout.sh [--box namespace/box] status|remove
 #
-# The default Box is honeycomb/aws-reinvent-2026-workshop-box. scripts/fanout.py has the details of each command.
+# The default Box is $FAKECO_BOX, else honeycomb/aws-reinvent-2026-workshop-box. scripts/fanout.py has the details of each command.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-BOX=honeycomb/aws-reinvent-2026-workshop-box
+BOX=${FAKECO_BOX:-honeycomb/aws-reinvent-2026-workshop-box}
 if [ "${1:-}" = "--box" ]; then BOX=$2; shift 2; fi
 [ $# -ge 1 ] || { sed -n '2,8p' "$0" >&2; exit 2; }
 DIR=fakeco-deploy                       # under /home/user/workspace on the Box, as in deploy-to-box.sh
