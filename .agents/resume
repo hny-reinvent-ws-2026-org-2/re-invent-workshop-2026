@@ -13,3 +13,6 @@ fi
 # Let the unprivileged orb user talk to the daemon without sudo.
 sudo chmod 666 /var/run/docker.sock
 docker info >/dev/null
+
+# Point kubectl and k9s at the Box's cluster (starts the API proxy service). Best effort: the Box may be stopped.
+scripts/box-kubeconfig.sh >/dev/null 2>&1 || echo "box-kubeconfig.sh failed; run it by hand" >&2
