@@ -1,0 +1,9 @@
+{
+  "targets": {
+    "box-proxy": {
+      "on": "honeycomb/aws-reinvent-2026-class-2-box",
+      "name": "class-2",
+      "root": "box-proxy"
+    }
+  }
+}

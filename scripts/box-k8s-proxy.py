@@ -83,7 +83,7 @@ class Proxy(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=16443)
-    ap.add_argument("--box", default="honeycomb/aws-reinvent-2026-workshop-box")
+    ap.add_argument("--box", required=True)
     args = ap.parse_args()
     Proxy.box = args.box
     ThreadingHTTPServer(("127.0.0.1", args.port), Proxy).serve_forever()

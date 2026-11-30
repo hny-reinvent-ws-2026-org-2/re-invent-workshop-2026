@@ -1,0 +1,7 @@
+# Public entry point for the k3s cluster on this Box. The cluster and the demo are installed by scripts/deploy-to-box.sh from an orb; this
+# service only forwards the deployment's PORT to the `web` Service (NodePort 30080). Deploy it from this folder (README, "A second Box").
+source: false
+artifacts: [proxy.mjs]
+services:
+  demo-proxy:
+    command: node proxy.mjs
