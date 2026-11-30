@@ -37,6 +37,14 @@ Deployment is ready (the first run builds three images, the browser one is the s
 | `keys` | Set or change the key; asks for it when `HONEYCOMB_API_KEY` is not set. |
 | `status` | Pods, and what the collector says about sending. |
 
+## Stop it
+
+`sudo instruqt-vm/stop.sh` stops k3s and every pod, so nothing is sent to Honeycomb any more, and keeps k3s from starting at boot. It runs
+k3s's own `k3s-killall.sh`, because `systemctl stop k3s` alone leaves the containers running, and it checks that no k3s container is left and
+that port 30080 is closed. The key, the database and the images stay on the disk. To start again with the same key and data:
+`sudo systemctl enable --now k3s` (the pods take a few minutes). To delete the key too, run `k3s-uninstall.sh`, or `install.sh keys` with a
+new key before stopping.
+
 ## The key
 
 Only `apply` and `keys` read it, never `prepare` or `build`, so an image can be made once and used for every student. The ingest key must
