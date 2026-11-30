@@ -5,19 +5,19 @@
 FAKECO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 FAKECO_TARGET_FILE=$FAKECO_ROOT/.fakeco-target
 
-box_name() {   # workshop | class-2 | namespace/box  ->  namespace/box
+box_name() {   # workshop | workshop-2 | namespace/box  ->  namespace/box
   case $1 in
     workshop) echo honeycomb/aws-reinvent-2026-workshop-box;;
-    class-2) echo honeycomb/aws-reinvent-2026-class-2-box;;
+    workshop-2) echo honeycomb/aws-reinvent-2026-class-2-box;;
     */*) echo "$1";;
-    *) echo "Unknown Box '$1': use workshop, class-2 or namespace/box." >&2; return 1;;
+    *) echo "Unknown Box '$1': use workshop, workshop-2 or namespace/box." >&2; return 1;;
   esac
 }
 selected() { sed -n "s/^$1=//p" "$FAKECO_TARGET_FILE" 2>/dev/null | head -1; }   # selected box | source
 
 resolve_box() {   # resolve_box [BOX-FROM-THE-COMMAND-LINE]: sets BOX, or stops the script
   local want=${1:-$(selected box)}
-  [ -n "$want" ] || { echo "No Box chosen. Run scripts/use-box.sh workshop   or   scripts/use-box.sh class-2   (or pass namespace/box)." >&2; exit 1; }
+  [ -n "$want" ] || { echo "No Box chosen. Run scripts/use-box.sh workshop   or   scripts/use-box.sh workshop-2   (or pass namespace/box)." >&2; exit 1; }
   BOX=$(box_name "$want") || exit 1
   echo "Box: $BOX" >&2
 }

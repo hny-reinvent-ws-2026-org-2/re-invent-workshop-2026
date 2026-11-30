@@ -3,7 +3,7 @@
 #
 #   scripts/use-box.sh                                  show the choice
 #   scripts/use-box.sh workshop                         the first class's Box (honeycomb/aws-reinvent-2026-workshop-box)
-#   scripts/use-box.sh class-2 [--source-repo URL[#ref]]   the second Box, and optionally the repository (and branch or tag) its application code comes from
+#   scripts/use-box.sh workshop-2 [--source-repo URL[#ref]]   the second Box, and optionally the repository (and branch or tag) its application code comes from
 #   scripts/use-box.sh namespace/box [--source-repo ...]   any other Box
 #   scripts/use-box.sh --clear
 #

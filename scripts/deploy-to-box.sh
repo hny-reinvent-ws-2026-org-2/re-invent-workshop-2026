@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploy the demo to the k3s cluster on an Amp Box:  scripts/deploy-to-box.sh [--source-repo URL[#ref]] [--no-images] [workshop|class-2|namespace/box]
+# Deploy the demo to the k3s cluster on an Amp Box:  scripts/deploy-to-box.sh [--source-repo URL[#ref]] [--no-images] [workshop|workshop-2|namespace/box]
 # The Box and the source repository are the ones chosen with scripts/use-box.sh; the arguments win over them. There is no default Box.
 # Run scripts/build-images.sh first (with the same --source-repo). Pass --no-images to apply only the manifests (nothing in services/, web/ or
 # browser-loadgen/ changed). --source-repo takes the application code, k8s/ included, from another repository with this

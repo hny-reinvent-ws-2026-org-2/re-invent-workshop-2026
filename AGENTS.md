@@ -21,9 +21,9 @@ Run the CI checks for the area you changed (`.github/workflows/ci.yml`; commands
 
 The dev target is the Amp Box `honeycomb/aws-reinvent-2026-workshop-box` (k3s, namespace `fakeco`). Public URL: `https://reinvent-workshop--honeycomb.onamp.dev`. The README section "Run it on Kubernetes" has the details. Deploy only when the user asks; it changes a shared system.
 
-There are two Boxes, each a separate class with its own Honeycomb keys: `workshop` (`honeycomb/aws-reinvent-2026-workshop-box`) and `class-2` (`honeycomb/aws-reinvent-2026-class-2-box`, URL `https://class-2--honeycomb.onamp.dev`). Scripts act on the Box chosen with `scripts/use-box.sh` (README, "A second Box"), and print `Box: ...` first. Choose the Box the user names, never guess it, and put the Box in every report. Never run a script against one Box when the task is about the other.
+There are two Boxes, each a separate class with its own Honeycomb keys: `workshop` (`honeycomb/aws-reinvent-2026-workshop-box`) and `workshop-2` (`honeycomb/aws-reinvent-2026-class-2-box`, URL `https://class-2--honeycomb.onamp.dev`). Scripts act on the Box chosen with `scripts/use-box.sh` (README, "A second Box"), and print `Box: ...` first. Choose the Box the user names, never guess it, and put the Box in every report. Never run a script against one Box when the task is about the other.
 
-0. `scripts/use-box.sh <workshop|class-2>` if no Box is chosen yet.
+0. `scripts/use-box.sh <workshop|workshop-2>` if no Box is chosen yet.
 1. Be on the latest `main`: `git pull --rebase origin main`.
 2. Make sure the Docker daemon runs: `.agents/resume` (idempotent; the orb has Docker installed but the daemon is not started on wake).
 3. Build the three images (services, web, browser-loadgen) into `.build/fakeco-images.tar.gz`: `scripts/build-images.sh`. The first build takes several minutes, mostly the Playwright browsers in `browser-loadgen`.

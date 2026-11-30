@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Put the Honeycomb keys of ONE Honeycomb environment into the Secret `honeycomb` on a Box, from any machine with the amp CLI:
 #
-#   scripts/set-keys-on-box.sh [workshop|class-2|namespace/box]
+#   scripts/set-keys-on-box.sh [workshop|workshop-2|namespace/box]
 #
 # The Box is the one chosen with scripts/use-box.sh, or the argument. The script asks for the keys at a hidden prompt (the configuration key is
 # optional: press Enter); it does not read them from the environment, so keys left in your shell for another class cannot slip in.

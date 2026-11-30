@@ -9,7 +9,7 @@
 #   scripts/gate-users.sh remove alice            (alice is signed out)
 #   scripts/gate-users.sh off | on                the gate lets everyone in | asks again (sets FAKECO_GATE_ENABLED, restarts the web pod)
 #
-# Where it runs: on the Box chosen with scripts/use-box.sh (`amp boxes exec`), or GATE_BOX=workshop|class-2|namespace/box for one command.
+# Where it runs: on the Box chosen with scripts/use-box.sh (`amp boxes exec`), or GATE_BOX=workshop|workshop-2|namespace/box for one command.
 # With KUBECTL set (for example KUBECTL=kubectl, or "sudo k3s kubectl" on the Box itself) it talks to that cluster directly instead.
 # The hashing runs here, with python3 and nothing else; only hashes go to the cluster.
 set -euo pipefail

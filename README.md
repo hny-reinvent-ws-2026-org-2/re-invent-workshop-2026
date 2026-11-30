@@ -61,7 +61,7 @@ with the first Box. You choose the Box once, and every script then acts on it an
 with none chosen a script stops.
 
 ```sh
-scripts/use-box.sh class-2 --source-repo https://github.com/<org>/<class-2-repo>#main   # '#main' is a branch or tag; leave --source-repo out to use this checkout
+scripts/use-box.sh workshop-2 --source-repo https://github.com/<org>/<class-2-repo>#main   # '#main' is a branch or tag; leave --source-repo out to use this checkout
 scripts/use-box.sh                                  # shows the choice; `scripts/use-box.sh workshop` goes back to the first class's Box
 scripts/set-keys-on-box.sh                          # asks for the ingest key (and the optional configuration key) at a hidden prompt; one Honeycomb environment, no Dogfood copy
 DOCKER="sudo docker" scripts/build-images.sh
@@ -70,9 +70,9 @@ scripts/gate-users.sh add <name>
 scripts/fanout.sh keys teams.csv                    # the class fan-out, as in "Send a copy to a class"
 ```
 
-`workshop` is `honeycomb/aws-reinvent-2026-workshop-box` and `class-2` is `honeycomb/aws-reinvent-2026-class-2-box`; any `namespace/box` works too. The choice
+`workshop` is `honeycomb/aws-reinvent-2026-workshop-box` and `workshop-2` is `honeycomb/aws-reinvent-2026-class-2-box`; any `namespace/box` works too. The choice
 is the file `.fakeco-target` in your checkout (not in git), so it belongs to one checkout: another orb or clone starts with no choice. A Box on a
-command line wins over it for that one command (`scripts/fanout.sh --box workshop status`, `scripts/deploy-to-box.sh class-2`). The keys of the other class
+command line wins over it for that one command (`scripts/fanout.sh --box workshop status`, `scripts/deploy-to-box.sh workshop-2`). The keys of the other class
 that may sit in your shell's `FAKECO_*` variables are never read by `set-keys-on-box.sh`.
 
 - The Box has k3s (v1.36.5, Traefik and servicelb off, the kubelet eviction settings of the first Box in `/etc/rancher/k3s/config.yaml`) and the

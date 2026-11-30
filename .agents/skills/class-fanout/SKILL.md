@@ -10,7 +10,7 @@ README section "Send a copy to a class" describes the parts: `otel-fanout` and `
 
 ## Rules
 
-- Which Box: scripts act on the Box chosen with `scripts/use-box.sh` (`workshop` or `class-2`; README, "A second Box") and print `Box: ...` first; with none chosen they stop. Ask the owner which class when it is not clear, check `scripts/use-box.sh` before the first command, and name the Box in every report. The two Boxes share nothing; their teams and keys must never be mixed.
+- Which Box: scripts act on the Box chosen with `scripts/use-box.sh` (`workshop` or `workshop-2`; README, "A second Box") and print `Box: ...` first; with none chosen they stop. Ask the owner which class when it is not clear, check `scripts/use-box.sh` before the first command, and name the Box in every report. The two Boxes share nothing; their teams and keys must never be mixed.
 
 - Every command except `status` changes the Box, and `keys` writes a Secret: run `keys`, `on`, `off` and `remove` only on the owner's word
   for that action (AGENTS.md). `status` is read-only and needs no approval.

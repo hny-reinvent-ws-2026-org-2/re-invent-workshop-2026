@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run scripts/fanout.py (the class fan-out) on the Box, from any machine with the amp CLI:
 #
-#   scripts/fanout.sh [--box workshop|class-2|namespace/box] keys teams.csv     the file is copied to the Box, read there and deleted there; delete your copy too
+#   scripts/fanout.sh [--box workshop|workshop-2|namespace/box] keys teams.csv     the file is copied to the Box, read there and deleted there; delete your copy too
 #   scripts/fanout.sh [--box namespace/box] on|off [ID ...]
 #   scripts/fanout.sh [--box namespace/box] status|remove
 #
