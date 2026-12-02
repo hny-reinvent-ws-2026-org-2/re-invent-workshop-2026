@@ -33,6 +33,9 @@ missing, the fan-out code is not on the Box yet: it needs the PR merged and `scr
 3. On the owner's word: `scripts/fanout.sh keys ~/fanout-private/<file>.csv`. It checks every key with Honeycomb and changes nothing when one
    fails; fix those rows with the owner and run it again. New teams start off. Then `rm` the local CSV.
 
+For one more team, no CSV: the owner runs `scripts/fanout.sh add <ID> <name>` in the Terminal tab (it asks for the two keys at hidden prompts, needs a
+terminal, and runs the same checks as `keys`); then `on <ID>` on the owner's word. Keys never go through the thread.
+
 ## 3. Canary, then everyone
 
 1. On the owner's word, switch on two teams, such as one student and one instructor: `scripts/fanout.sh on 1 21`.
