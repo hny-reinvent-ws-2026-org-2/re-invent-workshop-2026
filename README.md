@@ -145,6 +145,7 @@ whole procedure, from the CSV to the teardown.
 
   ```sh
   scripts/fanout.sh keys teams.csv     # check every team's two keys and store them; new teams start off; the copy on the Box is deleted
+  scripts/fanout.sh add 25 team-name   # one team without a CSV: asks for the two keys at hidden prompts (ID and name too, when left out); same checks as keys
   scripts/fanout.sh on 1 21            # send to these teams (all teams without IDs)
   scripts/fanout.sh off 7              # stop sending to team 7 (all teams without IDs); its keys stay
   scripts/fanout.sh status             # on or off, minutes since each team's datasets were last written, sends ok and failed
